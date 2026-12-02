@@ -18,8 +18,13 @@ public class BackToMainMenuEvent : DialogEventHost
     
     protected override void DialogEndEvent(string param)
     {
-        //Debug.LogWarning(param);
-        //base.DialogEndEvent();
+        // Existing CSVs used this literal before endings had stable IDs.
+        if (param == "跳转主界面")
+            param = "BE-1";
+
+        if (EndingService.TryStart(param))
+            return;
+
         if (param == "跳转主界面")
         {
             Debug.Log("触发");
@@ -44,7 +49,7 @@ public class BackToMainMenuEvent : DialogEventHost
             }
             FindObjectOfType<ShowDialog>().Hide2();
             //Player?.SetActive(false);
-            SoundsManager.Instance.PlayMusic("小平房间循环曲");
+            SoundsManager.Instance.PlayMusic("Audio/Music/小平房间循环曲");
             // 教学只在序章第一次结束时弹出（后续角色剧情结束不再弹）
             if (PrologueUIManager.Instance != null && !PrologueUIManager.IsPrologueCompleted)
             {

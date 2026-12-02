@@ -34,6 +34,14 @@ public class NormalEndEvent : DialogEventHost
     
     protected override void DialogEndEvent(string param)
     {
+        bool completedAutomaticReturnHomeStory = ReturnHomeStoryService.CompleteAutomaticStory();
+
+        if (EndingService.TryCompleteActiveStory())
+            return;
+
+        if (EndingService.TryStart(param))
+            return;
+
         // 设置对话框为不激活状态
         Dialog.SetActive(false);
 
@@ -65,8 +73,11 @@ public class NormalEndEvent : DialogEventHost
             Debug.LogWarning("endend");
             //GetComponent<ShowDialog>().Hide(); 
             JobManager.Instance.AdvanceOneDayAndSetEmpty();
-            SoundsManager.Instance.PlayMusic("小平房间循环曲");
+            SoundsManager.Instance.PlayMusic("Audio/Music/小平房间循环曲");
         }
+
+        if (!completedAutomaticReturnHomeStory)
+            ReturnHomeStoryService.TryStartForReturnHome(ReturnHomeTriggerSource.DialogEnded);
     }
 
     private IEnumerator PlayVideoThenNext(int index)

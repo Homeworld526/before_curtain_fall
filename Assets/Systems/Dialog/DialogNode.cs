@@ -15,6 +15,12 @@ public enum DiaLinkType
     Normal,
 }
 
+public enum ChoiceRequirementBehavior
+{
+    Hide,
+    Locked,
+}
+
 public class DialogLink
 {
     public int targetIndex;
@@ -46,7 +52,8 @@ public class DialogNode
     public string illustration_opponent;
     public string cg;
     public string scene;
-    public string note;
+    public string command;
+    public string[] commandParameters;
     public string music;
     public string sfx;
 
@@ -56,13 +63,16 @@ public class DialogNode
     public List<string> StatChanger;
     public List<int> ChangerVal;
 
+    public ChoiceRequirementBehavior requirementBehavior = ChoiceRequirementBehavior.Hide;
+    public int lockedTargetIndex = -1;
+
     public List<bool> ElementState; 
 
     public List<DialogLink> links;
 
 
 
-    public DialogNode(int index, DialogType type, string content, string logger_name, string illustration, string illustration_opponent, string cg, string scene, string note, string music, string sfx)
+    public DialogNode(int index, DialogType type, string content, string logger_name, string illustration, string illustration_opponent, string cg, string scene, string command, string commandParameter, string music, string sfx)
     {
         this.index = index;
         this.type = type;
@@ -77,7 +87,8 @@ public class DialogNode
         StatChanger = new List<string>();
         ChangerVal = new List<int>();
         this.scene = scene;
-        this.note = note;
+        this.command = command;
+        commandParameters = commandParameter.Split('|');
         this.music = music;
         this.sfx = sfx;
     }
@@ -120,11 +131,29 @@ public class DialogNode
         return res;
     }
 
+    public bool IsLockedByRequirements()
+    {
+        return requirementBehavior == ChoiceRequirementBehavior.Locked && !CheckAllRequireMents();
+    }
+
+    public void ConfigureLockedRequirement(int targetIndex)
+    {
+        requirementBehavior = ChoiceRequirementBehavior.Locked;
+        lockedTargetIndex = targetIndex;
+    }
+
     public void ChangeAllValues()
     {
         for(int i = 0; i< StatChanger.Count; i++)
         {
-            DialogList.Instance.ChangeValue(StatChanger[i], ChangerVal[i]);
+            if (StatChanger[i].Trim() == BackboneSystem.StatKey)
+            {
+                BackboneSystem.Adjust(ChangerVal[i], $"剧情节点 {index}");
+            }
+            else
+            {
+                DialogList.Instance.ChangeValue(StatChanger[i], ChangerVal[i]);
+            }
         }
     }
 

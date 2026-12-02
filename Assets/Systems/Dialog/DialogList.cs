@@ -16,6 +16,11 @@ public class DiaPlayer : MonoBehaviour
 
 public class DialogList : SingleCase<DialogList> 
 {
+    public const string BackboneAtLeastMonitor = "骨气";
+    public const string BackboneBelowMonitor = "骨气<";
+    public const string BackboneAboveMonitor = "骨气>";
+    public const string CashAtLeastMonitor = "现金";
+
     public delegate void DialogAction(string param);
     public DialogVisual visual;
     public List<TextAsset> dialogs;
@@ -37,6 +42,13 @@ public class DialogList : SingleCase<DialogList>
         public void StartSmallTalk(string name, System.Action onFinish)
         {
             int index = GetDialogNum(name);
+            if (index < 0)
+            {
+                Debug.LogError($"[DialogList] 未找到小剧场表：{name}");
+                onFinish?.Invoke();
+                return;
+            }
+
             StartSmallTalk(index, onFinish);
         }
 
@@ -56,7 +68,24 @@ public class DialogList : SingleCase<DialogList>
             if (dialogs[i].name == name)
                 return i;
         }
-        return 0;
+
+            string prefix = name + "-";
+            int matchedIndex = -1;
+            for (int i = 0; i < dialogs.Count; i++)
+            {
+                if (!dialogs[i].name.StartsWith(prefix, System.StringComparison.Ordinal))
+                    continue;
+
+                if (matchedIndex >= 0)
+                {
+                    Debug.LogError($"[DialogList] 小剧场名称“{name}”匹配到多张表：{dialogs[matchedIndex].name}、{dialogs[i].name}");
+                    return -1;
+                }
+
+                matchedIndex = i;
+            }
+
+            return matchedIndex;
     }
     
     public void ReloadGame(int index)
@@ -80,6 +109,24 @@ public class DialogList : SingleCase<DialogList>
 
     public bool CheckMonitor(string name, int value)
     {
+        string monitorName = name.Trim();
+        if (monitorName == BackboneAtLeastMonitor)
+            return BackboneSystem.IsAtLeast(value);
+
+        if (monitorName == BackboneBelowMonitor)
+            return BackboneSystem.IsBelow(value);
+
+        if (monitorName == BackboneAboveMonitor)
+            return BackboneSystem.CurrentValue > value;
+
+        if (monitorName == CashAtLeastMonitor)
+        {
+            if (JobManager.Instance == null)
+                throw new System.InvalidOperationException("现金条件需要活动的 JobManager 实例。");
+
+            return JobManager.Instance.currentMoney >= value;
+        }
+
         int val = statData != null ? statData.GetInt(name, -1) : PlayerPrefs.GetInt(name, -1);
         Debug.Log("获取数值" + name + ": " + val);
         Debug.Log("需求数值: " + value);
@@ -108,6 +155,7 @@ public class DialogList : SingleCase<DialogList>
     private void Start()
     {
         Resources.UnloadUnusedAssets();
+        BackboneSystem.EnsureInitializedForActiveScene();
         //visual = GetComponent<DialogVisual>();
         act.Clear();
         for(int i = 0; i < hosts.Count; i++)

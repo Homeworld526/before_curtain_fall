@@ -268,6 +268,7 @@ public class AutoButtonBinder : MonoBehaviour
         ShowDialog.Instance?.ResetForNewGame();
         // 确保新游戏不会残留旧的对话加载抑制状态
         DialogList.SuppressAutoDialog = false;
+        BackboneSystem.BeginNewGame();
         SceneManager.sceneLoaded += SceneCenter.Instance.ClearAfterLoad;
         // 使用 SceneCenter 切换场景，确保静态状态被清理
         SceneCenter.Instance.ChangeScene(startGameScene);
@@ -282,6 +283,15 @@ public class AutoButtonBinder : MonoBehaviour
     {
         GmDebugMenu.RequestPrologueSkip(startGameScene);
         OnStartGame();
+    }
+
+    /// <summary>
+    /// 开发构建专用：进入主场景后解锁全部普通与角色打工。
+    /// </summary>
+    internal void StartGameWithAllJobsUnlockedForDebug()
+    {
+        GmDebugMenu.RequestAllJobsUnlock(startGameScene);
+        StartGameAfterPrologueForDebug();
     }
 #endif
 

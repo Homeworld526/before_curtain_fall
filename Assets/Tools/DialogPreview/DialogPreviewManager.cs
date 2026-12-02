@@ -47,7 +47,8 @@ public sealed class DialogPreviewValidationResult
 
 public class DialogPreviewManager : MonoBehaviour
 {
-    private const int RequiredColumnCount = 18;
+    private const int MinimumColumnCount = (int)DialogColumn.statName + 1;
+    private const int MaximumColumnCount = (int)DialogColumn.lockedNext + 1;
     public event Action<string> PreviewEnded;
     public event Action PreviewStarted;
     public event Action<string> PreviewFailed;
@@ -358,18 +359,18 @@ public class DialogPreviewManager : MonoBehaviour
         }
 
         string[] header = rows[0].Split(',');
-        if (header.Length < RequiredColumnCount)
+        if (header.Length < MinimumColumnCount)
         {
-            result.Errors.Add($"表头只有 {header.Length} 列；当前对话格式至少需要 {RequiredColumnCount} 列。");
+            result.Errors.Add($"表头只有 {header.Length} 列；当前对话格式至少需要 {MinimumColumnCount} 列。");
             return result;
         }
 
-        if (header.Length > RequiredColumnCount)
+        if (header.Length > MaximumColumnCount)
         {
             rows[0] = NormalizeCsvRow(rows[0]);
         }
 
-        var inheritedCells = new string[RequiredColumnCount];
+        var inheritedCells = new string[MaximumColumnCount];
         for (int column = 0; column < inheritedCells.Length; column++)
             inheritedCells[column] = string.Empty;
         var nodeIds = new HashSet<int>();
@@ -398,18 +399,18 @@ public class DialogPreviewManager : MonoBehaviour
             }
 
             int columnCount = CountCsvColumns(row);
-            if (columnCount > RequiredColumnCount)
+            if (columnCount > MaximumColumnCount)
             {
                 if (HasNonEmptyExtraColumns(row))
                 {
-                    result.Errors.Add($"第 {lineNumber} 行包含第 {RequiredColumnCount + 1} 列以后的非空内容；当前对话格式最多支持 {RequiredColumnCount} 列。");
+                    result.Errors.Add($"第 {lineNumber} 行包含第 {MaximumColumnCount + 1} 列以后的非空内容；当前对话格式最多支持 {MaximumColumnCount} 列。");
                     continue;
                 }
 
                 rows[rowIndex] = NormalizeCsvRow(row);
                 row = rows[rowIndex];
             }
-            else if (columnCount < RequiredColumnCount)
+            else if (columnCount < MaximumColumnCount)
             {
                 rows[rowIndex] = NormalizeCsvRow(row);
                 row = rows[rowIndex];
@@ -440,7 +441,7 @@ public class DialogPreviewManager : MonoBehaviour
             expectedId++;
             nodeCount++;
 
-            // 与 DialogTree.ReadText 保持一致：0-6 列允许沿用上一行，7-16 列每行重置，音乐列允许沿用。
+            // 与 DialogTree.ReadText 保持一致：0-6 列允许沿用上一行，7-17 列及条件表现列每行重置，音乐列允许沿用。
             for (int column = 0; column <= (int)DialogColumn.cg; column++)
             {
                 if (!string.IsNullOrEmpty(cells[column]))
@@ -450,6 +451,8 @@ public class DialogPreviewManager : MonoBehaviour
                 inheritedCells[column] = cells[column];
             if (!string.IsNullOrEmpty(cells[(int)DialogColumn.music]))
                 inheritedCells[(int)DialogColumn.music] = cells[(int)DialogColumn.music];
+            for (int column = (int)DialogColumn.requirementBehavior; column <= (int)DialogColumn.lockedNext; column++)
+                inheritedCells[column] = cells[column];
 
             string type = inheritedCells[(int)DialogColumn.type];
             if (type != "#" && type != "&")
@@ -458,11 +461,13 @@ public class DialogPreviewManager : MonoBehaviour
                 continue;
             }
 
-            ValidateMaskCommands(result, lineNumber, inheritedCells[(int)DialogColumn.backup], ref maskEnabled, ref maskEnabledLine);
-            ValidateAutoPlayCommands(result, lineNumber, inheritedCells[(int)DialogColumn.backup]);
+            ValidateMaskCommands(result, lineNumber, inheritedCells[(int)DialogColumn.command], ref maskEnabled, ref maskEnabledLine);
+            ValidateCommandParameters(result, lineNumber, inheritedCells[(int)DialogColumn.command], inheritedCells[(int)DialogColumn.commandParameter]);
+            ValidateAutoPlayCommands(result, lineNumber, inheritedCells[(int)DialogColumn.command]);
             ValidateNumberPairs(result, lineNumber, inheritedCells[(int)DialogColumn.statName], inheritedCells[(int)DialogColumn.statAmount], "影响数值", "影响量");
             ValidateNumberPairs(result, lineNumber, inheritedCells[(int)DialogColumn.needName], inheritedCells[(int)DialogColumn.needValue], "需要数值", "需求量");
             ValidateJump(result, jumps, lineNumber, id, type, inheritedCells[(int)DialogColumn.next]);
+            ValidateChoiceRequirementBehavior(result, jumps, lineNumber, id, type, inheritedCells);
             ValidateResources(result, lineNumber, inheritedCells, resourceReferences);
         }
 
@@ -478,7 +483,7 @@ public class DialogPreviewManager : MonoBehaviour
         ValidateResourceReferences(result, resourceReferences);
 
         if (maskEnabled)
-            result.Warnings.Add($"第 {maskEnabledLine} 行使用了“{DialogNoteCommands.MaskOn}”，但本文件后续未找到“{DialogNoteCommands.MaskOff}”。蒙版会保持开启，请确认这是预期效果。");
+            result.Warnings.Add($"第 {maskEnabledLine} 行使用了“{DialogCommands.MaskOn}”，但本文件后续未找到“{DialogCommands.MaskOff}”。蒙版会保持开启，请确认这是预期效果。");
 
         if (result.IsValid && !HasEndNode(rows))
             result.Warnings.Add("未找到跳转值为 END 的结束节点；预览可能无法自然结束。");
@@ -512,12 +517,12 @@ public class DialogPreviewManager : MonoBehaviour
             StartCoroutine(ReloadRuntime());
     }
 
-    private void OnPreviewEnded(string note)
+    private void OnPreviewEnded(string command)
     {
         _hotKeys.enabled = false;
         _activeVisual.PreviewEnded -= OnPreviewEnded;
         _activeVisual = null;
-        PreviewEnded?.Invoke(note);
+        PreviewEnded?.Invoke(command);
         if (!_reloading)
             StartCoroutine(ReloadRuntime());
     }
@@ -604,23 +609,23 @@ public class DialogPreviewManager : MonoBehaviour
     }
 
     /// <summary>
-    /// 模拟 ContentTracker 对备注列的精确匹配，及早提示会导致蒙版状态异常的写法。
+    /// 模拟 ContentTracker 对指令列的精确匹配，及早提示会导致蒙版状态异常的写法。
     /// </summary>
     private static void ValidateMaskCommands(
         DialogPreviewValidationResult result,
         int lineNumber,
-        string note,
+        string command,
         ref bool maskEnabled,
         ref int maskEnabledLine)
     {
-        string[] tokens = note.Split('+');
+        string[] tokens = command.Split('+');
         for (int i = 0; i < tokens.Length; i++)
         {
             string token = tokens[i];
-            if (token == DialogNoteCommands.MaskOn)
+            if (token == DialogCommands.MaskOn)
             {
                 if (maskEnabled)
-                    result.Warnings.Add($"第 {lineNumber} 行重复使用“{DialogNoteCommands.MaskOn}”；蒙版已经开启，会从当前强度继续渐入。");
+                    result.Warnings.Add($"第 {lineNumber} 行重复使用“{DialogCommands.MaskOn}”；蒙版已经开启，会从当前强度继续渐入。");
                 else
                 {
                     maskEnabled = true;
@@ -630,10 +635,10 @@ public class DialogPreviewManager : MonoBehaviour
                 continue;
             }
 
-            if (token == DialogNoteCommands.MaskOff)
+            if (token == DialogCommands.MaskOff)
             {
                 if (!maskEnabled)
-                    result.Warnings.Add($"第 {lineNumber} 行使用了“{DialogNoteCommands.MaskOff}”，但本文件此前没有开启“{DialogNoteCommands.MaskOn}”；蒙版会维持关闭状态。");
+                    result.Warnings.Add($"第 {lineNumber} 行使用了“{DialogCommands.MaskOff}”，但本文件此前没有开启“{DialogCommands.MaskOn}”；蒙版会维持关闭状态。");
                 else
                 {
                     maskEnabled = false;
@@ -644,34 +649,70 @@ public class DialogPreviewManager : MonoBehaviour
             }
 
             string trimmedToken = token.Trim();
-            if (DialogNoteCommands.IsMaskCommand(trimmedToken))
+            if (DialogCommands.IsMaskCommand(trimmedToken))
             {
                 result.Warnings.Add($"第 {lineNumber} 行的“{token}”包含首尾空格。运行时要求精确匹配，请改为“{trimmedToken}”。");
             }
-            else if (DialogNoteCommands.LooksLikeMaskCommand(token))
+            else if (DialogCommands.LooksLikeMaskCommand(token))
             {
-                result.Warnings.Add($"第 {lineNumber} 行包含未识别的蒙版指令“{token}”。目前只支持“{DialogNoteCommands.MaskOn}”和“{DialogNoteCommands.MaskOff}”。");
+                result.Warnings.Add($"第 {lineNumber} 行包含未识别的蒙版指令“{token}”。目前只支持“{DialogCommands.MaskOn}”和“{DialogCommands.MaskOff}”。");
             }
         }
     }
 
-    private static void ValidateAutoPlayCommands(DialogPreviewValidationResult result, int lineNumber, string note)
+    private static void ValidateCommandParameters(DialogPreviewValidationResult result, int lineNumber, string command, string commandParameter)
     {
-        string[] tokens = note.Split('+');
+        string[] commands = command.Split('+');
+        string[] parameters = commandParameter.Split('|');
+        if (parameters.Length > commands.Length)
+            result.Warnings.Add($"第 {lineNumber} 行的指令参数多于指令，多出的参数会被忽略。");
+
+        for (int i = 0; i < commands.Length && i < parameters.Length; i++)
+        {
+            if (parameters[i].Length == 0)
+                continue;
+
+            if (IsShakeCommand(commands[i]))
+            {
+                if (!DialogCommands.TryParseShakeParameter(parameters[i], 0.5f, 1f, out _, out _))
+                    result.Errors.Add($"第 {lineNumber} 行的“{commands[i]}”参数“{parameters[i]}”必须是“持续秒数,强度系数”，且两项均为大于或等于 0 的数字。");
+
+                continue;
+            }
+
+            if (commands[i] == DialogCommands.AutoPlay && !DialogCommands.TryParseNonNegativeFloat(parameters[i], out _))
+                result.Errors.Add($"第 {lineNumber} 行的“{commands[i]}”参数“{parameters[i]}”必须是大于或等于 0 的秒数。");
+        }
+    }
+
+    private static bool IsShakeCommand(string command)
+    {
+        return command == "头像框抖动"
+            || command == "头像抖动"
+            || command == "正立绘抖动"
+            || command == "左立绘抖动"
+            || command == "右立绘抖动";
+    }
+
+    private static void ValidateAutoPlayCommands(DialogPreviewValidationResult result, int lineNumber, string command)
+    {
+        string[] tokens = command.Split('+');
         for (int i = 0; i < tokens.Length; i++)
         {
             string token = tokens[i];
-            if (token == DialogNoteCommands.AutoPlay)
+            if (token == DialogCommands.AutoPlay)
+            {
                 continue;
+            }
 
             string trimmedToken = token.Trim();
-            if (trimmedToken == DialogNoteCommands.AutoPlay)
+            if (trimmedToken == DialogCommands.AutoPlay)
             {
-                result.Warnings.Add($"第 {lineNumber} 行的“{token}”包含首尾空格。运行时要求精确匹配，请改为“{DialogNoteCommands.AutoPlay}”。");
+                result.Warnings.Add($"第 {lineNumber} 行的“{token}”包含首尾空格。运行时要求精确匹配，请改为“{DialogCommands.AutoPlay}”。");
             }
-            else if (DialogNoteCommands.LooksLikeAutoPlayCommand(token))
+            else if (DialogCommands.LooksLikeAutoPlayCommand(token))
             {
-                result.Warnings.Add($"第 {lineNumber} 行包含未识别的自动播放指令“{token}”。目前只支持“{DialogNoteCommands.AutoPlay}”。");
+                result.Warnings.Add($"第 {lineNumber} 行包含未识别的自动播放指令“{token}”。目前只支持“{DialogCommands.AutoPlay}”。");
             }
         }
     }
@@ -727,6 +768,58 @@ public class DialogPreviewManager : MonoBehaviour
         if (!int.TryParse(target, out int targetId) || targetId <= 0)
         {
             result.Errors.Add($"第 {lineNumber} 行的跳转值“{target}”无效；普通文本可填写正整数或 END，选项必须填写正整数。");
+            return;
+        }
+
+        jumps.Add(new JumpReference(lineNumber, id, targetId));
+    }
+
+    private static void ValidateChoiceRequirementBehavior(
+        DialogPreviewValidationResult result,
+        List<JumpReference> jumps,
+        int lineNumber,
+        int id,
+        string type,
+        string[] cells)
+    {
+        string behavior = cells[(int)DialogColumn.requirementBehavior].Trim();
+        string lockedNext = cells[(int)DialogColumn.lockedNext].Trim();
+
+        if (string.IsNullOrEmpty(behavior))
+        {
+            if (!string.IsNullOrEmpty(lockedNext))
+                result.Errors.Add($"第 {lineNumber} 行填写了“锁定跳转”，但未将“条件表现”设为“锁定”。");
+            return;
+        }
+
+        if (type != "&")
+        {
+            result.Errors.Add($"第 {lineNumber} 行的“条件表现”只允许用于选项（&）。");
+            return;
+        }
+
+        if (behavior == "隐藏")
+        {
+            if (!string.IsNullOrEmpty(lockedNext))
+                result.Errors.Add($"第 {lineNumber} 行使用“隐藏”条件表现时不能填写“锁定跳转”。");
+            return;
+        }
+
+        if (behavior != "锁定")
+        {
+            result.Errors.Add($"第 {lineNumber} 行的“条件表现”必须为空、“隐藏”或“锁定”。");
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(cells[(int)DialogColumn.needName]))
+        {
+            result.Errors.Add($"第 {lineNumber} 行使用“锁定”条件表现时必须配置需求数值。");
+            return;
+        }
+
+        if (!int.TryParse(lockedNext, out int targetId) || targetId <= 0)
+        {
+            result.Errors.Add($"第 {lineNumber} 行使用“锁定”条件表现时，“锁定跳转”必须是有效的正整数 ID。");
             return;
         }
 
@@ -995,7 +1088,7 @@ public class DialogPreviewManager : MonoBehaviour
         {
             if (row[i] != ',') continue;
             commaCount++;
-            if (commaCount == RequiredColumnCount)
+            if (commaCount == MaximumColumnCount)
                 return row.Substring(i + 1).Trim(',').Trim().Length > 0;
         }
 
@@ -1005,22 +1098,22 @@ public class DialogPreviewManager : MonoBehaviour
     private static string NormalizeCsvRow(string row)
     {
         int columns = CountCsvColumns(row);
-        if (columns == RequiredColumnCount)
+        if (columns == MaximumColumnCount)
             return row;
 
-        if (columns > RequiredColumnCount)
+        if (columns > MaximumColumnCount)
         {
             int commaCount = 0;
             for (int i = 0; i < row.Length; i++)
             {
                 if (row[i] != ',') continue;
                 commaCount++;
-                if (commaCount == RequiredColumnCount)
+                if (commaCount == MaximumColumnCount)
                     return row.Substring(0, i);
             }
         }
 
-        return row + new string(',', RequiredColumnCount - columns);
+        return row + new string(',', MaximumColumnCount - columns);
     }
 
     private static bool IsValidUtf8(byte[] bytes)
@@ -1051,7 +1144,7 @@ public class DialogPreviewManager : MonoBehaviour
         if (!validation.IsValid)
             throw new InvalidOperationException(validation.ToDisplayText());
 
-        // 预览使用与校验相同的 18 列规范，避免运行时再次解析 Excel 导出的空列。
+        // 预览使用与校验相同的 13-21 列兼容规范，避免运行时再次解析 Excel 导出的空列。
         csvText = NormalizeCsvText(csvText);
 
         var fileName = System.IO.Path.GetFileNameWithoutExtension(filePath);

@@ -1419,7 +1419,7 @@ public class SaveSystem : SingleCase<SaveSystem>
         {
             if (JobManager.Instance._allJobs.TryGetValue(jobData.jobId, out JobData job))
             {
-                job.currentLevel = jobData.currentLevel;
+                job.currentLevel = RestoreJobLevel(job, jobData.currentLevel);
                 job.exp = jobData.exp;
                 job.curcd = jobData.curcd;
                 job.hasClickedCue = jobData.hasClickedCue;
@@ -1431,7 +1431,7 @@ public class SaveSystem : SingleCase<SaveSystem>
         {
             if (JobManager.Instance._allcharJobs.TryGetValue(jobData.jobId, out JobData job))
             {
-                job.currentLevel = jobData.currentLevel;
+                job.currentLevel = RestoreJobLevel(job, jobData.currentLevel);
                 job.exp = jobData.exp;
                 job.curcd = jobData.curcd;
                 job.hasClickedCue = jobData.hasClickedCue;
@@ -1469,6 +1469,8 @@ public class SaveSystem : SingleCase<SaveSystem>
                         cdVal = original.cdVal,
                         rewards = original.rewards,
                         unlockWeek = original.unlockWeek,
+                        Backbone = original.Backbone,
+                        workEventIds = original.workEventIds,
                         imageName = original.imageName,
                         head = original.head,
                         BG = original.BG,
@@ -1491,6 +1493,8 @@ public class SaveSystem : SingleCase<SaveSystem>
                         cdVal = original.cdVal,
                         rewards = original.rewards,
                         unlockWeek = original.unlockWeek,
+                        Backbone = original.Backbone,
+                        workEventIds = original.workEventIds,
                         imageName = original.imageName,
                         Refs = original.Refs,
                         Description = original.Description
@@ -1532,6 +1536,18 @@ public class SaveSystem : SingleCase<SaveSystem>
         Debug.Log($"[SaveSystem] 应用了 {currentSaveData.NormalJobsData?.Count ?? 0} 个普通打工数据, {currentSaveData.CharacterJobsData?.Count ?? 0} 个角色打工数据, {currentSaveData.ActiveJobSlots?.Count ?? 0} 个活动槽位");
     }
 
+    private static int RestoreJobLevel(JobData job, int savedLevel)
+    {
+        int maxLevel = job.rewards.Length - 1;
+        int repairedLevel = Mathf.Clamp(savedLevel, 0, maxLevel);
+        if (repairedLevel != savedLevel)
+        {
+            Debug.LogWarning($"[SaveSystem] 打工 {job.name} 的存档等级 {savedLevel} 超出报酬等级范围 0-{maxLevel}，已修复为 {repairedLevel}。");
+        }
+
+        return repairedLevel;
+    }
+
     /// <summary>
     /// 获取当前加载的存档数据（用于外部访问）
     /// </summary>
@@ -1554,6 +1570,7 @@ public class SaveSystem : SingleCase<SaveSystem>
     public void CreateNewSaveData()
     {
         currentSaveData = new CompleteSaveData();
+        BackboneSystem.BeginNewGame();
     }
 
     private void CollectDialogStatsData()
@@ -1567,7 +1584,10 @@ public class SaveSystem : SingleCase<SaveSystem>
     private void ApplyDialogStatsData()
     {
         if (DialogList.Instance != null && DialogList.Instance.statData != null)
+        {
             DialogList.Instance.statData.LoadFromEntries(currentSaveData.DialogStats);
+            BackboneSystem.EnsureInitializedAfterLoad();
+        }
     }
 }
 

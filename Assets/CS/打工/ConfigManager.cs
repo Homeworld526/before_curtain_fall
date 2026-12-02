@@ -1,14 +1,26 @@
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
 using UnityEngine;
 using GameSystem;
 
 public class ConfigManager : MonoBehaviour
 {
+    private const string NormalJobsResourcePath = "SchemaTable/Configs/NormalJobs";
+    private const string CharacterJobsResourcePath = "SchemaTable/Configs/CharacterJobs";
+    private const string WorkEventsResourcePath = "SchemaTable/Configs/WorkEvents";
+    private const string CharacterWorkEventsResourcePath = "SchemaTable/Configs/CharacterWorkEvents";
+    private const int WorkEventColumnCount = 12;
+    private const int CharacterWorkEventColumnCount = 13;
+    private static readonly UTF8Encoding StrictUtf8 = new UTF8Encoding(false, true);
+    private static readonly Encoding Gb18030 = Encoding.GetEncoding(936);
+
     public static ConfigManager Instance { get; private set; }
 
     public List<JobData> normalJobs = new List<JobData>();
     public List<JobData> characterJobs = new List<JobData>();
+    public Dictionary<string, WorkEventData> workEvents = new Dictionary<string, WorkEventData>();
+    public Dictionary<string, WorkEventData> characterWorkEvents = new Dictionary<string, WorkEventData>();
 
     private void Awake()
     {
@@ -32,11 +44,19 @@ public class ConfigManager : MonoBehaviour
         // 清空现有列表，避免重复加载
         normalJobs.Clear();
         characterJobs.Clear();
+        workEvents.Clear();
+        characterWorkEvents.Clear();
+
+        LoadWorkEvents();
+        Debug.Log($"打工事件加载完成: {workEvents.Count}个");
+
+        LoadCharacterWorkEvents();
+        Debug.Log($"角色打工事件加载完成: {characterWorkEvents.Count}个");
         
-        LoadCsv("Configs/NormalJobs", normalJobs, false);
+        LoadCsv(NormalJobsResourcePath, normalJobs, false);
         Debug.Log($"普通工作加载完成: {normalJobs.Count}个");
         
-        LoadCsv("Configs/CharacterJobs", characterJobs, true);
+        LoadCsv(CharacterJobsResourcePath, characterJobs, true);
         Debug.Log($"角色工作加载完成: {characterJobs.Count}个");
         
         Debug.Log($"配置加载完成: 普通工作{normalJobs.Count}个, 角色工作{characterJobs.Count}个");
@@ -51,7 +71,7 @@ public class ConfigManager : MonoBehaviour
             return;
         }
 
-        string[] lines = text.text.Split('\n');
+        string[] lines = DecodeCsvText(text).Split('\n');
         Debug.Log($"[LoadCsv] {resourceName} 共有 {lines.Length} 行");
         
         if (lines.Length < 2) 
@@ -71,7 +91,7 @@ public class ConfigManager : MonoBehaviour
             
             Debug.Log($"[LoadCsv] {resourceName} 第 {i} 行: {cols.Length} 列, 内容: {line.Substring(0, Mathf.Min(50, line.Length))}...");
             
-            // 普通打工需要16列，角色打工需要19列（现在都有 unlockDialogKeyword 列）
+            // 角色打工第20列为可选的角色打工事件 ID 组，以兼容已有配置。
             int requiredCols = isCharacter ? 19 : 16;
             if (cols.Length < requiredCols)
             {
@@ -105,10 +125,15 @@ public class ConfigManager : MonoBehaviour
                 colIndex++; // 跳过备注列
                 
                 // 加载剧情解锁关键词 (第16列，索引15)
-                if (cols.Length > 15 && !string.IsNullOrEmpty(cols[15]))
+                if (cols.Length > colIndex && !string.IsNullOrEmpty(cols[colIndex]))
                 {
-                    job.unlockDialogKeyword = cols[15].Trim();
+                    job.unlockDialogKeyword = cols[colIndex].Trim();
                 }
+                colIndex++;
+
+                job.workEventIds = cols.Length > colIndex
+                    ? ParseWorkEventIds(cols[colIndex], resourceName, i)
+                    : new string[0];
             }
             else
             {
@@ -139,6 +164,10 @@ public class ConfigManager : MonoBehaviour
                 {
                     job.unlockDialogKeyword = cols[18].Trim();
                 }
+
+                job.workEventIds = cols.Length > 19
+                    ? ParseWorkEventIds(cols[19], characterWorkEvents, resourceName, i)
+                    : new string[0];
             }
 
             // 初始化运行时数据
@@ -149,6 +178,279 @@ public class ConfigManager : MonoBehaviour
             
             Debug.Log($"[LoadCsv] 加载打工: {job.name}, 解锁关键词: {job.unlockDialogKeyword}");
         }
+    }
+
+    private void LoadWorkEvents()
+    {
+        TextAsset text = Resources.Load<TextAsset>(WorkEventsResourcePath);
+        if (text == null)
+            throw new FileNotFoundException($"未找到打工事件配置: {WorkEventsResourcePath}");
+
+        string[] lines = DecodeCsvText(text).Split('\n');
+        if (lines.Length < 2)
+        {
+            throw new InvalidDataException($"[LoadWorkEvents] {WorkEventsResourcePath} 至少需要表头和一条事件配置。");
+        }
+
+        for (int i = 1; i < lines.Length; i++)
+        {
+            if (string.IsNullOrWhiteSpace(lines[i]))
+                continue;
+
+            string[] cols = lines[i].Replace("\r", "").Split(',');
+            if (cols.Length != WorkEventColumnCount)
+            {
+                throw new InvalidDataException(
+                    $"[LoadWorkEvents] {WorkEventsResourcePath} 第 {i} 行列数错误，需要 {WorkEventColumnCount} 列，实际 {cols.Length} 列。");
+            }
+
+            WorkEventData workEvent = new WorkEventData
+            {
+                id = cols[0].Trim(),
+                description = cols[1].Trim(),
+                thirdOptionRequiredLevel = ParseThirdChoiceRequiredLevel(cols[2], WorkEventsResourcePath, i),
+                option1 = CreateWorkEventOption(cols, 3, WorkEventsResourcePath, i, 1),
+                option2 = CreateWorkEventOption(cols, 6, WorkEventsResourcePath, i, 2),
+                option3 = CreateWorkEventOption(cols, 9, WorkEventsResourcePath, i, 3)
+            };
+
+            if (string.IsNullOrWhiteSpace(workEvent.id) || string.IsNullOrWhiteSpace(workEvent.description))
+            {
+                throw new InvalidDataException(
+                    $"[LoadWorkEvents] {WorkEventsResourcePath} 第 {i} 行缺少事件 ID 或事件描述。");
+            }
+
+            if (workEvents.ContainsKey(workEvent.id))
+            {
+                throw new InvalidDataException(
+                    $"[LoadWorkEvents] {WorkEventsResourcePath} 第 {i} 行的事件 ID “{workEvent.id}”重复。");
+            }
+
+            workEvents.Add(workEvent.id, workEvent);
+        }
+    }
+
+    private void LoadCharacterWorkEvents()
+    {
+        TextAsset text = Resources.Load<TextAsset>(CharacterWorkEventsResourcePath);
+        if (text == null)
+            throw new FileNotFoundException($"未找到角色打工事件配置: {CharacterWorkEventsResourcePath}");
+
+        string[] lines = DecodeCsvText(text).Split('\n');
+        if (lines.Length == 0 || string.IsNullOrWhiteSpace(lines[0]))
+        {
+            throw new InvalidDataException(
+                $"[LoadCharacterWorkEvents] {CharacterWorkEventsResourcePath} 缺少表头。");
+        }
+
+        for (int i = 1; i < lines.Length; i++)
+        {
+            if (string.IsNullOrWhiteSpace(lines[i]))
+                continue;
+
+            string[] cols = lines[i].Replace("\r", "").Split(',');
+            if (cols.Length != CharacterWorkEventColumnCount)
+            {
+                throw new InvalidDataException(
+                    $"[LoadCharacterWorkEvents] {CharacterWorkEventsResourcePath} 第 {i} 行列数错误，需要 {CharacterWorkEventColumnCount} 列，实际 {cols.Length} 列。");
+            }
+
+            WorkEventData workEvent = new WorkEventData
+            {
+                id = cols[0].Trim(),
+                description = cols[1].Trim(),
+                requiredAffectionLevel = ParseNonNegativeInt(
+                    cols[2], CharacterWorkEventsResourcePath, i, "事件解锁好感度要求"),
+                thirdOptionRequiredAffectionLevel = ParseNonNegativeInt(
+                    cols[3], CharacterWorkEventsResourcePath, i, "第三选项解锁好感度要求"),
+                option1 = CreateCharacterWorkEventOption(cols, 4, CharacterWorkEventsResourcePath, i, 1),
+                option2 = CreateCharacterWorkEventOption(cols, 7, CharacterWorkEventsResourcePath, i, 2),
+                option3 = CreateCharacterWorkEventOption(cols, 10, CharacterWorkEventsResourcePath, i, 3)
+            };
+
+            if (string.IsNullOrWhiteSpace(workEvent.id) || string.IsNullOrWhiteSpace(workEvent.description))
+            {
+                throw new InvalidDataException(
+                    $"[LoadCharacterWorkEvents] {CharacterWorkEventsResourcePath} 第 {i} 行缺少事件 ID 或事件描述。");
+            }
+
+            if (characterWorkEvents.ContainsKey(workEvent.id))
+            {
+                throw new InvalidDataException(
+                    $"[LoadCharacterWorkEvents] {CharacterWorkEventsResourcePath} 第 {i} 行的事件 ID “{workEvent.id}”重复。");
+            }
+
+            characterWorkEvents.Add(workEvent.id, workEvent);
+        }
+    }
+
+    private static WorkEventOption CreateWorkEventOption(
+        string[] cols,
+        int startIndex,
+        string resourceName,
+        int rowIndex,
+        int optionIndex)
+    {
+        WorkEventOption option = new WorkEventOption
+        {
+            text = cols[startIndex].Trim(),
+            resultDescription = cols[startIndex + 2].Trim()
+        };
+        int[] deltas = ParseOptionDeltas(
+            cols[startIndex + 1], 2, resourceName, rowIndex, optionIndex, "钱|骨气");
+        option.cashDelta = deltas[0];
+        option.backboneDelta = deltas[1];
+
+        if (string.IsNullOrWhiteSpace(option.text) || string.IsNullOrWhiteSpace(option.resultDescription))
+        {
+            throw new InvalidDataException(
+                $"[LoadWorkEvents] {resourceName} 第 {rowIndex} 行的选项 {optionIndex} 缺少文本或结果说明。");
+        }
+
+        return option;
+    }
+
+    private static WorkEventOption CreateCharacterWorkEventOption(
+        string[] cols,
+        int startIndex,
+        string resourceName,
+        int rowIndex,
+        int optionIndex)
+    {
+        WorkEventOption option = new WorkEventOption
+        {
+            text = cols[startIndex].Trim(),
+            resultDescription = cols[startIndex + 2].Trim()
+        };
+        int[] deltas = ParseOptionDeltas(
+            cols[startIndex + 1], 3, resourceName, rowIndex, optionIndex, "钱|骨气|好感度");
+        option.cashDelta = deltas[0];
+        option.backboneDelta = deltas[1];
+        option.affectionDelta = deltas[2];
+
+        if (string.IsNullOrWhiteSpace(option.text) || string.IsNullOrWhiteSpace(option.resultDescription))
+        {
+            throw new InvalidDataException(
+                $"[LoadCharacterWorkEvents] {resourceName} 第 {rowIndex} 行的选项 {optionIndex} 缺少文本或结果说明。");
+        }
+
+        return option;
+    }
+
+    private static int[] ParseOptionDeltas(
+        string value,
+        int expectedCount,
+        string resourceName,
+        int rowIndex,
+        int optionIndex,
+        string valueFormat)
+    {
+        string[] values = value.Split('|');
+        if (values.Length != expectedCount)
+        {
+            throw new InvalidDataException(
+                $"[LoadCsv] {resourceName} 第 {rowIndex} 行选项 {optionIndex} 的影响数值必须为“{valueFormat}”格式，实际为“{value}”。");
+        }
+
+        int[] deltas = new int[expectedCount];
+        for (int i = 0; i < values.Length; i++)
+        {
+            if (!int.TryParse(values[i].Trim(), out deltas[i]))
+            {
+                throw new InvalidDataException(
+                    $"[LoadCsv] {resourceName} 第 {rowIndex} 行选项 {optionIndex} 的影响数值“{values[i]}”不是有效整数。");
+            }
+        }
+
+        return deltas;
+    }
+
+    private string[] ParseWorkEventIds(string value, string resourceName, int rowIndex)
+    {
+        return ParseWorkEventIds(value, workEvents, resourceName, rowIndex);
+    }
+
+    private string[] ParseWorkEventIds(
+        string value,
+        Dictionary<string, WorkEventData> availableEvents,
+        string resourceName,
+        int rowIndex)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return new string[0];
+
+        string[] rawIds = value.Split(new[] { '|', ';', '、' }, System.StringSplitOptions.RemoveEmptyEntries);
+        List<string> ids = new List<string>();
+        HashSet<string> uniqueIds = new HashSet<string>();
+        foreach (string rawId in rawIds)
+        {
+            string eventId = rawId.Trim();
+            if (!uniqueIds.Add(eventId))
+            {
+                throw new InvalidDataException(
+                    $"[LoadCsv] {resourceName} 第 {rowIndex} 行的打工事件 ID 组包含重复 ID “{eventId}”。");
+            }
+
+            if (!availableEvents.ContainsKey(eventId))
+            {
+                throw new InvalidDataException(
+                    $"[LoadCsv] {resourceName} 第 {rowIndex} 行引用了不存在的打工事件 ID “{eventId}”。");
+            }
+
+            ids.Add(eventId);
+        }
+
+        return ids.ToArray();
+    }
+
+    public WorkEventData GetWorkEvent(string eventId)
+    {
+        if (!workEvents.TryGetValue(eventId, out WorkEventData workEvent))
+            throw new KeyNotFoundException($"未找到打工事件 ID “{eventId}”。");
+
+        return workEvent;
+    }
+
+    public WorkEventData GetCharacterWorkEvent(string eventId)
+    {
+        if (!characterWorkEvents.TryGetValue(eventId, out WorkEventData workEvent))
+            throw new KeyNotFoundException($"未找到角色打工事件 ID “{eventId}”。");
+
+        return workEvent;
+    }
+
+    private static string DecodeCsvText(TextAsset text)
+    {
+        try
+        {
+            return StrictUtf8.GetString(text.bytes);
+        }
+        catch (DecoderFallbackException)
+        {
+            return Gb18030.GetString(text.bytes);
+        }
+    }
+
+    private int ParseThirdChoiceRequiredLevel(string value, string resourceName, int rowIndex)
+    {
+        return value.Trim() switch
+        {
+            "熟手" => 1,
+            "老手" => 2,
+            _ => throw new InvalidDataException(
+                $"[LoadCsv] {resourceName} 第 {rowIndex} 行第三个打工选项的熟练度条件必须为“熟手”或“老手”，实际为“{value}”。")
+        };
+    }
+
+    private static int ParseNonNegativeInt(string value, string resourceName, int rowIndex, string fieldName)
+    {
+        if (!int.TryParse(value.Trim(), out int parsedValue) || parsedValue < 0)
+        {
+            throw new InvalidDataException(
+                $"[LoadCsv] {resourceName} 第 {rowIndex} 行“{fieldName}”必须为非负整数，实际为“{value}”。");
+        }
+
+        return parsedValue;
     }
 
     TimeType ParseTimeType(string str, bool isChar)

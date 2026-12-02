@@ -27,6 +27,29 @@ namespace GameSystem
     }
 
     [Serializable]
+    public class WorkEventOption
+    {
+        public string text;
+        public int cashDelta;
+        public int backboneDelta;
+        public int affectionDelta;
+        public string resultDescription;
+    }
+
+    [Serializable]
+    public class WorkEventData
+    {
+        public string id;
+        public string description;
+        public int thirdOptionRequiredLevel;
+        public int requiredAffectionLevel;
+        public int thirdOptionRequiredAffectionLevel;
+        public WorkEventOption option1;
+        public WorkEventOption option2;
+        public WorkEventOption option3;
+    }
+
+    [Serializable]
     public class JobData
     {
         public bool ischar = false;
@@ -44,6 +67,7 @@ namespace GameSystem
         public string unlockCharacterName;  // 关联角色名称
         public int favorIncrement;
         public int Backbone;
+        public string[] workEventIds;
         public string imageName;
         public bool isEmpty = false;
         public bool cannotBeRemoved = false; // 是否不能被删除
@@ -69,6 +93,8 @@ namespace GameSystem
         [NonSerialized] public bool hasClickedCue = false;
 
         [NonSerialized] public int plannedAffectionLevel = -1;
+
+        [NonSerialized] public int plannedAffection = -1;
 
         public bool CanPerformAt(DayOfWeek day, TimeSlot slot)
         {

@@ -25,7 +25,7 @@ public class DialogVisual : SingleCase<DialogVisual>
 
     private static bool ShouldAutoTransition(DialogNode dialog)
     {
-        return IsAutoTransitionCommand(dialog.cg) || IsAutoTransitionCommand(dialog.note);
+        return IsAutoTransitionCommand(dialog.cg) || IsAutoTransitionCommand(dialog.command);
     }
 
     [SerializeField] private Ending ending;
@@ -168,9 +168,21 @@ public class DialogVisual : SingleCase<DialogVisual>
     private readonly Dictionary<int, string> _autoTransitionScenes = new Dictionary<int, string>();
     public float TextPrintInterval
     {
-        get => SettingManager.Instance.settings.PrintSpeed;
+        get => SettingManager.Instance.settings.PrintSpeed / AutoPlaySpeedMultiplier;
     }
     public float TextPrintDuration = 0.05f;
+
+    private float AutoPlaySpeedMultiplier
+    {
+        get
+        {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            return IsAuto ? GmDebugMenu.DialogAutoPlaySpeedMultiplier : 1f;
+#else
+            return 1f;
+#endif
+        }
+    }
 
     public bool PrintOnHold = false;
 
@@ -276,7 +288,7 @@ public class DialogVisual : SingleCase<DialogVisual>
     
     
             OnTextDisplayEnd.Invoke();
-            yield return new WaitForSeconds(SettingManager.Instance.settings.AutoPlaySpeed);
+            yield return new WaitForSeconds(SettingManager.Instance.settings.AutoPlaySpeed / AutoPlaySpeedMultiplier);
             OnTextDisplayDelay?.Invoke();
     
         }
@@ -438,24 +450,29 @@ public class DialogVisual : SingleCase<DialogVisual>
             return;
         }
 
-        string musicPath = "Audio/Music/" + tmp.music;
-        var clip = Resources.Load<AudioClip>(musicPath);
+        _soundProcessCor = StartCoroutine(SoundProcessAsync(tmp));
+    }
 
-        if (clip != null)
+    private IEnumerator SoundProcessAsync(DialogNode tmp)
+    {
+        string musicPath = "Audio/Music/" + tmp.music;
+        yield return SoundsManager.Instance.WaitForMusic(musicPath);
+
+        if (SoundsManager.Instance.TryGetPreloadedMusic(musicPath, out AudioClip clip))
         {
             if (SoundsManager.Instance.IsFadingIn)
             {
                 // 淡入中：只换 clip，保持淡入协程继续
-                SoundsManager.Instance.SetMusicFile(clip);
+                SoundsManager.Instance.SetMusicFile(musicPath);
             }
             else if (SoundsManager.Instance.IsFadingOut || SoundsManager.Instance.IsMusicFadedOut)
             {
                 // 淡出进行中或已完成：不重启，只预设 clip 供下次主动播放使用
-                SoundsManager.Instance.SetMusicFile(clip);
+                SoundsManager.Instance.SetMusicFile(musicPath);
             }
             else
             {
-                SoundsManager.Instance.PlayMusic(clip);
+                SoundsManager.Instance.PlayMusic(musicPath);
             }
             Loaading = false;
         }
@@ -510,25 +527,35 @@ public class DialogVisual : SingleCase<DialogVisual>
 
     private void PlayVisualShakes(DialogNode dialog)
     {
+        const float defaultShakeDuration = 0.5f;
+        const float portraitShakeIntensityScale = 1f;
+        const float headShakeIntensityScale = 0.5f;
         bool hasPortrait = dialog.illustration_opponent != "空" && dialog.illustration_opponent != "";
         bool hasHead = dialog.illustration != "空" && dialog.illustration != "";
-        foreach (string token in dialog.note.Split('+'))
+        string[] commands = dialog.command.Split('+');
+        for (int commandIndex = 0; commandIndex < commands.Length; commandIndex++)
         {
-            string command = token.Trim();
+            string command = commands[commandIndex].Trim();
             Image target;
+            float defaultIntensityScale;
             switch (command)
             {
                 case "正立绘抖动":
                     target = hasPortrait ? PicR : null;
+                    defaultIntensityScale = portraitShakeIntensityScale;
                     break;
                 case "左立绘抖动":
                     target = hasPortrait ? PicRAlt : null;
+                    defaultIntensityScale = portraitShakeIntensityScale;
                     break;
                 case "右立绘抖动":
                     target = hasPortrait && PicRAlt != null ? PicR : null;
+                    defaultIntensityScale = portraitShakeIntensityScale;
                     break;
                 case "头像框抖动":
+                case "头像抖动":
                     target = hasHead ? Head : null;
+                    defaultIntensityScale = headShakeIntensityScale;
                     break;
                 default:
                     continue;
@@ -539,7 +566,20 @@ public class DialogVisual : SingleCase<DialogVisual>
                 Debug.LogWarning($"[DialogVisual] {command} 没有对应的显示对象，请检查本行头像、立绘及双立绘配置 (dialog ID {dialog.index})", this);
                 continue;
             }
-            _shakeEffect.Shake(target.rectTransform);
+            if (DialogCommands.TryGetCommandParameter(dialog, commandIndex, out string parameter))
+            {
+                if (!DialogCommands.TryParseShakeParameter(parameter, defaultShakeDuration, defaultIntensityScale, out float duration, out float intensityScale))
+                {
+                    Debug.LogError($"[DialogVisual] {command} 的参数“{parameter}”必须是“持续秒数,强度系数”，且两项均为大于或等于 0 的数字 (dialog ID {dialog.index})", this);
+                    continue;
+                }
+
+                _shakeEffect.Shake(target.rectTransform, duration, intensityScale);
+            }
+            else
+            {
+                _shakeEffect.Shake(target.rectTransform, defaultShakeDuration, defaultIntensityScale);
+            }
         }
     }
 
@@ -695,7 +735,7 @@ private IEnumerator UpdateOpponentPicAsync(DialogNode tmp, bool instant = false)
                 if (doublePicRCor != null) { StopCoroutine(doublePicRCor); doublePicRCor = null; }
                 doublePicRCor = StartCoroutine(DoublePicRHideAllRoutine(instant));
             }
-            else if (PicR.color.a == 1f)
+            else if (PicR.color.a > 0f)
             {
                 PicR.GetComponent<PicSwaper>()?.PicHide();
             }
@@ -786,7 +826,7 @@ private IEnumerator UpdateOpponentPicAsync(DialogNode tmp, bool instant = false)
 
         bool spriteChanged = scenePic != null && Background.sprite != null && scenePic.name != Background.sprite.name;
 
-        if (tmp.note.Contains("场景弹窗"))
+        if (tmp.command.Contains("场景弹窗"))
         {
             bgSwaper?.PicChange(scenePic, 0.5f);
         }
@@ -794,10 +834,13 @@ private IEnumerator UpdateOpponentPicAsync(DialogNode tmp, bool instant = false)
         {
             if (instantTransition)
                 bgSwaper?.PicChange(scenePic, 0f);
-            else if (tmp.note.Contains(DialogNoteCommands.ScreenWipeTransition))
+            else if (tmp.command.Contains(DialogCommands.ScreenWipeTransition))
                 bgSwaper?.PicChangeWGradiant(scenePic);
             else
                 bgSwaper?.PicChange(scenePic);
+
+            if (ending.IsRunning())
+                ending.SyncBackground(scenePic);
         }
 
         if (scene.StartsWith("场景") && scenePic != null)
@@ -818,6 +861,9 @@ private IEnumerator UpdateOpponentPicAsync(DialogNode tmp, bool instant = false)
         // 黑幕期间直接落到目标图，结束背景自身正在运行的旧切图动画，避免旧动画在黑幕后覆盖目标图。
         Background.GetComponent<PicSwaper>().PicShowImmediate();
         Background.sprite = scenePic;
+
+        if (ending.IsRunning())
+            ending.SyncBackground(scenePic);
 
         if (sceneDialog.scene.StartsWith("场景") && scenePic != null)
             StatEventCenter.Instance.PicRead(scenePic.name);
@@ -1032,6 +1078,24 @@ private IEnumerator UpdateOpponentPicAsync(DialogNode tmp, bool instant = false)
         yield return new WaitForSeconds(time);
         act.Invoke();
     }
+
+    private void PreloadCurrentAndNextMusic(DialogNode currentDialog)
+    {
+        PreloadDialogMusic(currentDialog);
+
+        if (currentDialog.type != DialogType.End && currentDialog.links.Count > 0)
+        {
+            PreloadDialogMusic(tree.ShowNextDialog());
+        }
+    }
+
+    private void PreloadDialogMusic(DialogNode dialog)
+    {
+        if (dialog.music != "" && dialog.music != "空")
+        {
+            SoundsManager.Instance.PreloadMusic("Audio/Music/" + dialog.music);
+        }
+    }
     
     private void Visualize()
     {
@@ -1053,14 +1117,33 @@ private IEnumerator UpdateOpponentPicAsync(DialogNode tmp, bool instant = false)
         // SoundProcess 再执行，才能正确走 SetMusicFile 而非 PlayMusic 分支
         if(ContentTracker != null) ContentTracker.Invoke(tmp);
 
+        PreloadCurrentAndNextMusic(tmp);
+
         if (_soundProcessCor != null) { StopCoroutine(_soundProcessCor); _soundProcessCor = null; }
         SoundProcess();
         
         if (_picProcessCor != null) { StopCoroutine(_picProcessCor); _picProcessCor = null; }
         _picProcessCor = StartCoroutine(PicProcessAsync());
 
-        if (currentType == DialogType.Normal && DialogNoteCommands.HasAutoPlayCommand(tmp.note))
-            _autoPlayRoutine = StartCoroutine(AutoPlayAfterDelay(tmp.index));
+        if (currentType == DialogType.Normal && DialogCommands.HasAutoPlayCommand(tmp.command))
+        {
+            float delay = autoPlayDelaySeconds;
+            if (DialogCommands.TryGetCommandParameter(tmp, DialogCommands.AutoPlay, out string parameter))
+            {
+                if (!DialogCommands.TryParseNonNegativeFloat(parameter, out delay))
+                {
+                    Debug.LogError($"[DialogVisual] 自动播放的参数“{parameter}”必须是大于或等于 0 的秒数 (dialog ID {tmp.index})", this);
+                }
+                else
+                {
+                    _autoPlayRoutine = StartCoroutine(AutoPlayAfterDelay(tmp.index, delay));
+                }
+            }
+            else
+            {
+                _autoPlayRoutine = StartCoroutine(AutoPlayAfterDelay(tmp.index, delay));
+            }
+        }
 
         foreach (var ins in GameObject.FindObjectsOfType<ScrollviewAdder>())
         {
@@ -1084,7 +1167,7 @@ private IEnumerator UpdateOpponentPicAsync(DialogNode tmp, bool instant = false)
         }
         choiceList.Clear();
         List<DialogNode> nodes = tree.ShowChoices();
-        int positionIndex = nodes[0].note == "中" ? 1 : 0;
+        int positionIndex = nodes[0].command == "中" ? 1 : 0;
         bool waitChoice = true;
         for (int i = 0; i < nodes.Count; i++)
         {
@@ -1098,24 +1181,37 @@ private IEnumerator UpdateOpponentPicAsync(DialogNode tmp, bool instant = false)
             }
         }
         
+        if (waitChoice && skipLoading)
+        {
+            for (int i = 0; i < nodes.Count; i++)
+            {
+                if (!nodes[i].CheckAllRequireMents()) continue;
+                OnButtonClick(i);
+                yield break;
+            }
+
+            Debug.LogError("[DialogVisual] 自动跳过时没有可用选项；锁定选项不会被自动选择。");
+            yield break;
+        }
+
         if(waitChoice) for(int i = 0; i < nodes.Count; i++)
         {
-            if (skipLoading)
-            {
-                OnButtonClick(0);
-                i = nodes.Count;
-                continue;
-            }
-            if (!nodes[i].CheckAllRequireMents()) continue;
+            bool requirementsMet = nodes[i].CheckAllRequireMents();
+            if (!requirementsMet && nodes[i].requirementBehavior == ChoiceRequirementBehavior.Hide) continue;
             GameObject ins = Instantiate(choicePrefab, choiceGroup[positionIndex].transform);
             TextMeshProUGUI tx = ins.GetComponentInChildren<TextMeshProUGUI>();
             if (tx != null)
             {
                 tx.text = nodes[i].content;
+                if (!requirementsMet)
+                    tx.color = new Color(0.55f, 0.55f, 0.55f, tx.color.a);
             }
             int index = i;
             choiceList.Add(ins.GetComponent<Button>());
-            choiceList.Last().onClick.AddListener(() => OnButtonClick(index));
+            if (requirementsMet)
+                choiceList.Last().onClick.AddListener(() => OnButtonClick(index));
+            else
+                choiceList.Last().onClick.AddListener(() => OnLockedChoiceClick(index));
 
         }
     }
@@ -1130,6 +1226,25 @@ private IEnumerator UpdateOpponentPicAsync(DialogNode tmp, bool instant = false)
         else
         {
             //Visualize();
+            Visualize_Choice();
+        }
+        for (int i = 0; i < choiceList.Count; i++)
+        {
+            choiceList[i].onClick.RemoveAllListeners();
+            Destroy(choiceList[i].gameObject);
+        }
+        clickDelay++;
+    }
+
+    void OnLockedChoiceClick(int index)
+    {
+        currentType = tree.ProceedLockedChoice(index);
+        if (currentType != DialogType.Choice)
+        {
+            Visualize();
+        }
+        else
+        {
             Visualize_Choice();
         }
         for (int i = 0; i < choiceList.Count; i++)
@@ -1194,10 +1309,10 @@ private IEnumerator UpdateOpponentPicAsync(DialogNode tmp, bool instant = false)
         // Preview completion returns to the editor without invoking gameplay events.
         if (IsPreviewMode)
         {
-            string note = tree.ShowDialog().note;
+            string command = tree.ShowDialog().command;
             string fileName = previewFileName;
             StopPreview();
-            PreviewEnded?.Invoke(string.IsNullOrEmpty(note) ? fileName : note);
+            PreviewEnded?.Invoke(string.IsNullOrEmpty(command) ? fileName : command);
             return;
         }
 
@@ -1212,7 +1327,7 @@ private IEnumerator UpdateOpponentPicAsync(DialogNode tmp, bool instant = false)
         }
         var x = GameObject.FindObjectOfType<DiaPlayer>();
         if (x != null) x.enabled = true;
-        DialogList.Instance.InvokeEndAct(tree.ShowDialog().note == "" ? dialogFile.name : tree.ShowDialog().note);
+        DialogList.Instance.InvokeEndAct(tree.ShowDialog().command == "" ? dialogFile.name : tree.ShowDialog().command);
     }
 
     /// <summary>
@@ -1232,10 +1347,10 @@ private IEnumerator UpdateOpponentPicAsync(DialogNode tmp, bool instant = false)
         AutoProcceed();
     }
 
-    private IEnumerator AutoPlayAfterDelay(int dialogIndex)
+    private IEnumerator AutoPlayAfterDelay(int dialogIndex, float delay)
     {
         _autoPlayBlocksInput = true;
-        yield return new WaitForSeconds(autoPlayDelaySeconds);
+        yield return new WaitForSeconds(delay);
 
         // Skip and choice flows may have moved on while this line was waiting.
         if (tree.ShowDialog().index != dialogIndex)

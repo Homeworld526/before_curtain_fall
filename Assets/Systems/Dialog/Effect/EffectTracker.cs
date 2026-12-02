@@ -12,9 +12,9 @@ public class EffectTracker : ContentTracker
     
     protected override void TrackContent(DialogNode xx)
     {
-        if (type == DialogColumn.backup)
+        if (type == DialogColumn.command)
         {
-            string[] x = xx.note.Split('+');
+            string[] x = xx.command.Split('+');
             for (int i = 0; i < x.Length; i++)
             {
                 //Debug.Log(x[i]);
@@ -54,8 +54,7 @@ public class EffectTracker : ContentTracker
         if(type == DialogColumn.music)
         {
             string x = xx.music;
-            var clip = Resources.Load<AudioClip>(x);
-            if (clip != null) SoundsManager.Instance.SetMusicFile(clip);
+            if (x != "" && x != "空") SoundsManager.Instance.PreloadMusic("Audio/Music/" + x);
 
         }
         
