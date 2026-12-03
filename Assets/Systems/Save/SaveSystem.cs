@@ -617,8 +617,8 @@ public class SaveSystem : SingleCase<SaveSystem>
         }
 
         DialogSerializer.LoadRuntimeScene(Instance.GetDialogScenePath(slotIndex));
-        var backEvent = FindObjectOfType<BackToMainMenuEvent>();
-        if (backEvent != null) backEvent.SkipPrologue();
+        var normalEndEvent = FindObjectOfType<NormalEndEvent>();
+        if (normalEndEvent != null) normalEndEvent.SkipPrologue();
         foreach (var trigger in FindObjectsOfType<DialogTrigger>())
             trigger.ResetPlaying();
 

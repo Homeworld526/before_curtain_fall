@@ -21699,26 +21699,6 @@ PrefabInstance:
       propertyPath: m_AnchoredPosition.y
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 1320981135199840560, guid: 73e3882fa9544c94c8ab05be11458f83,
-        type: 3}
-      propertyPath: Home
-      value: 
-      objectReference: {fileID: 1582605956}
-    - target: {fileID: 1320981135199840560, guid: 73e3882fa9544c94c8ab05be11458f83,
-        type: 3}
-      propertyPath: Player
-      value: 
-      objectReference: {fileID: 666763416}
-    - target: {fileID: 1320981135199840560, guid: 73e3882fa9544c94c8ab05be11458f83,
-        type: 3}
-      propertyPath: PrepRoom
-      value: 
-      objectReference: {fileID: 1622099348}
-    - target: {fileID: 1320981135199840560, guid: 73e3882fa9544c94c8ab05be11458f83,
-        type: 3}
-      propertyPath: EndingScreen
-      value: 
-      objectReference: {fileID: 403785718}
     - target: {fileID: 1324649091661573234, guid: 73e3882fa9544c94c8ab05be11458f83,
         type: 3}
       propertyPath: debbug

@@ -14,16 +14,10 @@ public sealed class EndingConfig : ScriptableObject
         [Tooltip("结局展示前要播放的 DialogList.dialogs 索引；填 -1 时直接展示结局 CG。")]
         public int storyDialogIndex = -1;
 
-        [Tooltip("结局 CG 背景图。")]
-        public Sprite background;
-
-        [Tooltip("点击后覆盖在结局底图之上的遮罩图。未配置时仅显示标题和描述。")]
+        [Tooltip("结局展示图。")]
         public Sprite mask;
 
         public string title;
-
-        [TextArea(3, 8)]
-        public string description;
     }
 
     public List<Entry> entries = new List<Entry>();
@@ -64,12 +58,10 @@ public sealed class EndingConfig : ScriptableObject
                 throw new InvalidOperationException(
                     $"结局配置 {name} 有多个结局使用剧情表索引 {entry.storyDialogIndex}，无法在读档后确定结局。");
             }
-            if (entry.background == null)
-                throw new InvalidOperationException($"结局“{entry.id}”缺少 CG 背景图。");
+            if (entry.mask == null)
+                throw new InvalidOperationException($"结局“{entry.id}”缺少展示图。");
             if (string.IsNullOrWhiteSpace(entry.title))
                 throw new InvalidOperationException($"结局“{entry.id}”缺少标题。");
-            if (string.IsNullOrWhiteSpace(entry.description))
-                throw new InvalidOperationException($"结局“{entry.id}”缺少描述。");
         }
     }
 }

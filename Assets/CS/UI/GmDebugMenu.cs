@@ -155,11 +155,11 @@ public sealed class GmDebugMenu : MonoBehaviour
         yield return null;
         yield return null;
 
-        var prologueEndEvent = FindObjectOfType<BackToMainMenuEvent>();
+        var prologueEndEvent = FindObjectOfType<NormalEndEvent>();
         if (prologueEndEvent == null || ShowDialog.Instance == null ||
             PrologueUIManager.Instance == null || TutorialManager.Instance == null)
         {
-            throw new InvalidOperationException("[GM] 无法跳过序章：SampleScene 缺少序章收尾事件、主 UI、序章或教学管理器配置。");
+            throw new InvalidOperationException("[GM] 无法跳过序章：SampleScene 缺少普通对话结束事件、主 UI、序章或教学管理器配置。");
         }
 
         // 复用剧情正常结束时的收尾链路：它会切换至 home 背景并恢复主场景状态。

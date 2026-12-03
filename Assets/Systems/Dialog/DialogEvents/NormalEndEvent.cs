@@ -30,6 +30,27 @@ public class NormalEndEvent : DialogEventHost
         if (_activeVp != null && _activeVp.isPlaying)
             _activeVp.Stop();
     }
+
+    [ContextMenu("跳过序章")]
+    public void SkipPrologue()
+    {
+        Dialog.SetActive(false);
+        PrepRoom.SetActive(false);
+        Home.SetActive(true);
+
+        ShowDialog showDialog = FindObjectOfType<ShowDialog>();
+        foreach (GameObject button in showDialog.Buttons)
+        {
+            if (!button.activeInHierarchy)
+                button.SetActive(true);
+        }
+
+        showDialog.Hide2();
+        SoundsManager.Instance.PlayMusic("Audio/Music/小平房间循环曲");
+
+        if (PrologueUIManager.Instance != null && !PrologueUIManager.IsPrologueCompleted)
+            PrologueUIManager.Instance.CompletePrologue();
+    }
     
     
     protected override void DialogEndEvent(string param)

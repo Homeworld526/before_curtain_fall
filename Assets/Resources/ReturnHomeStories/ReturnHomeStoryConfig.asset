@@ -13,6 +13,25 @@ MonoBehaviour:
   m_Name: ReturnHomeStoryConfig
   m_EditorClassIdentifier: 
   entries:
+  - id: NoMoneyEnding
+    enabled: 1
+    priority: 1100
+    triggerSources: 3
+    endingId: BE-1
+    triggerOnce: 1
+    triggeredFlag: ReturnHomeStory.NoMoneyEnding.Triggered
+    requireMinimumWeek: 0
+    minimumWeek: 1
+    requireMaximumWeek: 0
+    maximumWeek: 13
+    requiredMonth: 0
+    requiredDay: 0
+    resourceConditions:
+    - resourceType: 0
+      requireMinimum: 0
+      minimum: 0
+      requireMaximum: 1
+      maximum: 0
   - id: ZeroBackboneEnding
     enabled: 1
     priority: 1000
