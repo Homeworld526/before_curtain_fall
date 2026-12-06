@@ -8152,8 +8152,8 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 1212843381}
-        m_TargetAssemblyTypeName: BackToMainMenuEvent, Assembly-CSharp
+      - m_Target: {fileID: 1472520159}
+        m_TargetAssemblyTypeName: NormalEndEvent, Assembly-CSharp
         m_MethodName: SkipPrologue
         m_Mode: 1
         m_Arguments:
@@ -12662,22 +12662,6 @@ PrefabInstance:
       propertyPath: m_Layer
       value: 5
       objectReference: {fileID: 0}
-    - target: {fileID: 1320981135199840560, guid: 73e3882fa9544c94c8ab05be11458f83, type: 3}
-      propertyPath: Home
-      value: 
-      objectReference: {fileID: 1582605956}
-    - target: {fileID: 1320981135199840560, guid: 73e3882fa9544c94c8ab05be11458f83, type: 3}
-      propertyPath: Player
-      value: 
-      objectReference: {fileID: 666763416}
-    - target: {fileID: 1320981135199840560, guid: 73e3882fa9544c94c8ab05be11458f83, type: 3}
-      propertyPath: PrepRoom
-      value: 
-      objectReference: {fileID: 1622099348}
-    - target: {fileID: 1320981135199840560, guid: 73e3882fa9544c94c8ab05be11458f83, type: 3}
-      propertyPath: EndingScreen
-      value: 
-      objectReference: {fileID: 403785718}
     - target: {fileID: 1324649091661573234, guid: 73e3882fa9544c94c8ab05be11458f83, type: 3}
       propertyPath: debbug
       value: 0
@@ -16331,17 +16315,6 @@ MonoBehaviour:
   _sfxType: 0
   _customClip: {fileID: 0}
   _customHoverClip: {fileID: 0}
---- !u!114 &1212843381 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 1320981135199840560, guid: 73e3882fa9544c94c8ab05be11458f83, type: 3}
-  m_PrefabInstance: {fileID: 959929500}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fad60845a8d180c41b18985a598b9e56, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
 --- !u!1 &1219256522
 GameObject:
   m_ObjectHideFlags: 0

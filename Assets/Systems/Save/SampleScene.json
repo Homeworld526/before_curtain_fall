@@ -114847,21 +114847,15 @@
                                             "hideFlags": 0
                                         },
                                         {
-                                            "$type": "BackToMainMenuEvent, Assembly-CSharp",
+                                            "$type": "NormalEndEvent, Assembly-CSharp",
                                             "Dialog": {
                                                 "sceneID": 2983
-                                            },
-                                            "EndingScreen": {
-                                                "sceneID": 4155
                                             },
                                             "Home": {
                                                 "sceneID": 4077
                                             },
                                             "PrepRoom": {
                                                 "sceneID": 4098
-                                            },
-                                            "Player": {
-                                                "sceneID": 3925
                                             },
                                             "playerScript": "",
                                             "enabled": true,

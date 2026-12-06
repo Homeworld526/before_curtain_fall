@@ -953,56 +953,6 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
---- !u!1 &1267305826885969714
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 8633922728384159611}
-  - component: {fileID: 1320981135199840560}
-  m_Layer: 0
-  m_Name: EventHost2
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &8633922728384159611
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1267305826885969714}
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 7132004764739175536}
-  m_RootOrder: 0
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1320981135199840560
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1267305826885969714}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fad60845a8d180c41b18985a598b9e56, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  playerScript: 
-  Dialog: {fileID: 7132004764774348216}
-  EndingScreen: {fileID: 0}
-  Home: {fileID: 0}
-  PrepRoom: {fileID: 0}
-  Player: {fileID: 0}
 --- !u!1 &1388652745723826424
 GameObject:
   m_ObjectHideFlags: 0
@@ -5991,7 +5941,7 @@ MonoBehaviour:
   - {fileID: 4900000, guid: 3a972f3f7e3e45e3a985b6e4a325ddb7, type: 3}
   hosts:
   - {fileID: 7132004764739175536}
-  - {fileID: 8633922728384159611}
+  - {fileID: 7132004764739175536}
   - {fileID: 7132004764739175536}
   - {fileID: 7132004764739175536}
   - {fileID: 7132004764739175536}
@@ -7048,8 +6998,7 @@ Transform:
   m_LocalPosition: {x: -41.988335, y: -17.64623, z: 0.3377471}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children:
-  - {fileID: 8633922728384159611}
+  m_Children: []
   m_Father: {fileID: 7132004764976708176}
   m_RootOrder: 1
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
