@@ -52,6 +52,7 @@ public class JobManager : MonoBehaviour
         public WorkEventData workEvent;
         public int proficiencyLevel;
         public int affectionLevel;
+        public int jobRewardTotal;
     }
 
     private sealed class WeeklyWorkEventCandidate
@@ -60,6 +61,7 @@ public class JobManager : MonoBehaviour
         public readonly List<string> eligibleEventIds = new List<string>();
         public int proficiencyLevel;
         public int affectionLevel;
+        public int jobRewardTotal;
     }
 
     private enum ConfirmDialogMode
@@ -180,6 +182,15 @@ public class JobManager : MonoBehaviour
     private TextMeshProUGUI levelUpText;
     private TextMeshProUGUI livingCostText;
     private TextMeshProUGUI remainingMoneyText;
+    private ScrollRect settlementScrollRect;
+    private RectTransform settlementContent;
+    private RectTransform settlementViewport;
+    private RectTransform settlementAffectionRow;
+    private TextMeshProUGUI settlementAffectionText;
+
+    private const float SettlementViewportHeight = 330f;
+    private const float SettlementRowMinHeight = 56.5369f;
+    private const float SettlementAffectionValueWidth = 430f;
 
     private GameObject jobDetailPanel;
     private Text jobDetailTitle;
@@ -353,6 +364,7 @@ public class JobManager : MonoBehaviour
         levelUpText = GetComp<TextMeshProUGUI>("workLevelUpText");
         livingCostText = GetComp<TextMeshProUGUI>("workLivingCostText");
         remainingMoneyText = GetComp<TextMeshProUGUI>("workRemainingMoneyText");
+        ConfigureSettlementLayout();
 
         jobDetailPanel = GetObj("jobDetailPanel");
         jobDetailTitle = GetComp<Text>("jobDetailTitle");
@@ -387,6 +399,204 @@ public class JobManager : MonoBehaviour
         
         JobListManager = uiRoot.GetComponentInChildren<JobListManager>(true);
         jobLogManager = uiRoot.GetComponentInChildren<jobLogManager>(true);
+    }
+
+    private void ConfigureSettlementLayout()
+    {
+        if (SettlementPanel == null)
+            return;
+
+        Transform contentTransform = SettlementPanel.transform.Find("SettlementViewport/Content");
+        if (contentTransform == null)
+            contentTransform = SettlementPanel.transform.Find("Content");
+        if (contentTransform == null)
+            throw new System.InvalidOperationException("打工结算面板缺少 Content 节点，无法配置结算滚动区域。");
+
+        settlementContent = contentTransform as RectTransform;
+        if (settlementContent == null)
+            throw new System.InvalidOperationException("打工结算面板的 Content 节点必须使用 RectTransform。");
+
+        Transform viewportTransform = SettlementPanel.transform.Find("SettlementViewport");
+        if (viewportTransform == null)
+        {
+            int contentSiblingIndex = settlementContent.GetSiblingIndex();
+            Vector2 originalAnchorMin = settlementContent.anchorMin;
+            Vector2 originalAnchorMax = settlementContent.anchorMax;
+            Vector2 originalAnchoredPosition = settlementContent.anchoredPosition;
+            Vector2 originalSizeDelta = settlementContent.sizeDelta;
+            Vector2 originalPivot = settlementContent.pivot;
+
+            GameObject viewportObject = new GameObject(
+                "SettlementViewport",
+                typeof(RectTransform),
+                typeof(CanvasRenderer),
+                typeof(Image),
+                typeof(RectMask2D),
+                typeof(ScrollRect));
+            viewportObject.layer = SettlementPanel.layer;
+            settlementViewport = viewportObject.GetComponent<RectTransform>();
+            settlementViewport.SetParent(SettlementPanel.transform, false);
+            settlementViewport.SetSiblingIndex(contentSiblingIndex);
+            settlementViewport.anchorMin = originalAnchorMin;
+            settlementViewport.anchorMax = originalAnchorMax;
+            settlementViewport.anchoredPosition = originalAnchoredPosition;
+            settlementViewport.sizeDelta = new Vector2(originalSizeDelta.x, SettlementViewportHeight);
+            settlementViewport.pivot = originalPivot;
+
+            Image viewportImage = viewportObject.GetComponent<Image>();
+            viewportImage.color = new Color(1f, 1f, 1f, 0.001f);
+            viewportImage.raycastTarget = true;
+
+            settlementContent.SetParent(settlementViewport, false);
+            settlementContent.anchorMin = new Vector2(0f, 1f);
+            settlementContent.anchorMax = new Vector2(1f, 1f);
+            settlementContent.anchoredPosition = Vector2.zero;
+            settlementContent.sizeDelta = new Vector2(0f, originalSizeDelta.y);
+            settlementContent.pivot = new Vector2(0f, 1f);
+
+            settlementScrollRect = viewportObject.GetComponent<ScrollRect>();
+            settlementScrollRect.content = settlementContent;
+            settlementScrollRect.viewport = settlementViewport;
+            settlementScrollRect.horizontal = false;
+            settlementScrollRect.vertical = true;
+            settlementScrollRect.movementType = ScrollRect.MovementType.Clamped;
+            settlementScrollRect.inertia = true;
+            settlementScrollRect.decelerationRate = 0.135f;
+            settlementScrollRect.scrollSensitivity = 30f;
+            settlementScrollRect.verticalScrollbar = CreateSettlementScrollbar(contentSiblingIndex + 1);
+            settlementScrollRect.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.Permanent;
+            settlementScrollRect.verticalScrollbarSpacing = 8f;
+        }
+        else
+        {
+            settlementViewport = viewportTransform as RectTransform;
+            settlementScrollRect = viewportTransform.GetComponent<ScrollRect>();
+            if (settlementViewport == null || settlementScrollRect == null)
+                throw new System.InvalidOperationException("SettlementViewport 缺少 RectTransform 或 ScrollRect 组件。");
+        }
+
+        EnsureSettlementAffectionRow();
+    }
+
+    private Scrollbar CreateSettlementScrollbar(int siblingIndex)
+    {
+        GameObject scrollbarObject = new GameObject(
+            "SettlementScrollbar",
+            typeof(RectTransform),
+            typeof(CanvasRenderer),
+            typeof(Image),
+            typeof(Scrollbar),
+            typeof(LayoutElement));
+        scrollbarObject.layer = SettlementPanel.layer;
+        RectTransform scrollbarRect = scrollbarObject.GetComponent<RectTransform>();
+        scrollbarRect.SetParent(SettlementPanel.transform, false);
+        scrollbarRect.SetSiblingIndex(siblingIndex);
+        scrollbarRect.anchorMin = settlementViewport.anchorMin;
+        scrollbarRect.anchorMax = settlementViewport.anchorMax;
+        scrollbarRect.pivot = new Vector2(0.5f, 1f);
+        scrollbarRect.anchoredPosition = settlementViewport.anchoredPosition
+            + new Vector2(settlementViewport.sizeDelta.x + 18f, 0f);
+        scrollbarRect.sizeDelta = new Vector2(12f, SettlementViewportHeight);
+
+        Image trackImage = scrollbarObject.GetComponent<Image>();
+        trackImage.color = new Color(0.47f, 0.39f, 0.31f, 0.24f);
+        scrollbarObject.GetComponent<LayoutElement>().ignoreLayout = true;
+
+        GameObject handleObject = new GameObject(
+            "Handle",
+            typeof(RectTransform),
+            typeof(CanvasRenderer),
+            typeof(Image));
+        handleObject.layer = SettlementPanel.layer;
+        RectTransform handleRect = handleObject.GetComponent<RectTransform>();
+        handleRect.SetParent(scrollbarRect, false);
+        handleRect.anchorMin = Vector2.zero;
+        handleRect.anchorMax = Vector2.one;
+        handleRect.offsetMin = new Vector2(2f, 2f);
+        handleRect.offsetMax = new Vector2(-2f, -2f);
+
+        Image handleImage = handleObject.GetComponent<Image>();
+        handleImage.color = new Color(0.29f, 0.22f, 0.16f, 0.9f);
+
+        Scrollbar scrollbar = scrollbarObject.GetComponent<Scrollbar>();
+        scrollbar.handleRect = handleRect;
+        scrollbar.targetGraphic = handleImage;
+        scrollbar.direction = Scrollbar.Direction.BottomToTop;
+        scrollbar.navigation = new Navigation { mode = Navigation.Mode.None };
+        return scrollbar;
+    }
+
+    private void EnsureSettlementAffectionRow()
+    {
+        Transform rowTransform = settlementContent.Find("SettlementAffectionRow");
+        if (rowTransform == null)
+        {
+            Transform template = settlementContent.Find("Item (3)");
+            if (template == null)
+                throw new System.InvalidOperationException("打工结算 Content 缺少“剩余现金”行模板 Item (3)。");
+
+            GameObject rowObject = Instantiate(template.gameObject, settlementContent);
+            rowObject.name = "SettlementAffectionRow";
+            rowObject.SetActive(true);
+            rowTransform = rowObject.transform;
+            rowTransform.SetAsLastSibling();
+        }
+
+        settlementAffectionRow = rowTransform as RectTransform;
+        if (settlementAffectionRow == null)
+            throw new System.InvalidOperationException("角色好感结算行必须使用 RectTransform。");
+
+        TextMeshProUGUI[] texts = settlementAffectionRow.GetComponentsInChildren<TextMeshProUGUI>(true);
+        TextMeshProUGUI label = null;
+        foreach (TextMeshProUGUI textComponent in texts)
+        {
+            if (textComponent.gameObject.name == "workRemainingMoneyText"
+                || textComponent.gameObject.name == "workAffectionText")
+            {
+                settlementAffectionText = textComponent;
+            }
+            else
+            {
+                label = textComponent;
+            }
+        }
+
+        if (label == null || settlementAffectionText == null)
+            throw new System.InvalidOperationException("角色好感结算行缺少标题文本或数值文本。");
+
+        label.gameObject.name = "SettlementAffectionLabel";
+        label.text = "角色好感：";
+        settlementAffectionText.gameObject.name = "workAffectionText";
+        settlementAffectionText.text = string.Empty;
+        settlementAffectionText.enableWordWrapping = true;
+        settlementAffectionText.overflowMode = TextOverflowModes.Overflow;
+        settlementAffectionText.alignment = TextAlignmentOptions.MidlineLeft;
+
+        RectTransform valueRect = settlementAffectionText.rectTransform;
+        valueRect.anchorMin = new Vector2(0.5f, 0.5f);
+        valueRect.anchorMax = new Vector2(0.5f, 0.5f);
+        valueRect.pivot = new Vector2(0.5f, 0.5f);
+        valueRect.anchoredPosition = new Vector2(135f, 0f);
+        valueRect.sizeDelta = new Vector2(SettlementAffectionValueWidth, SettlementRowMinHeight - 12f);
+    }
+
+    private void UpdateSettlementAffectionRow(string affectionSummary)
+    {
+        bool hasAffectionChanges = !string.IsNullOrWhiteSpace(affectionSummary);
+        settlementAffectionRow.gameObject.SetActive(hasAffectionChanges);
+        if (!hasAffectionChanges)
+            return;
+
+        settlementAffectionText.text = affectionSummary;
+        Vector2 preferredSize = settlementAffectionText.GetPreferredValues(
+            affectionSummary,
+            SettlementAffectionValueWidth,
+            0f);
+        float rowHeight = Mathf.Max(SettlementRowMinHeight, preferredSize.y + 16f);
+        settlementAffectionRow.sizeDelta = new Vector2(settlementAffectionRow.sizeDelta.x, rowHeight);
+        settlementAffectionText.rectTransform.sizeDelta = new Vector2(
+            SettlementAffectionValueWidth,
+            rowHeight - 12f);
     }
 
     private GameObject GetObj(string name)
@@ -1256,6 +1466,7 @@ public class JobManager : MonoBehaviour
         }
 
         Dictionary<string, int> jobNameExecutionCounts = new Dictionary<string, int>();
+        Dictionary<string, int> weeklyJobRewardTotals = new Dictionary<string, int>();
         HashSet<int> countedInstanceIds = new HashSet<int>();
         
         foreach (var job in actjobs)
@@ -1357,12 +1568,17 @@ public class JobManager : MonoBehaviour
                     }
                 }
 
-                totalReward += GetFinalReward(reward) * executionCount;
+                int jobRewardTotal = checked(GetFinalReward(reward) * executionCount);
+                totalReward = checked(totalReward + jobRewardTotal);
+
+                string jobTypeKey = GetWeeklyJobTypeKey(job);
+                weeklyJobRewardTotals.TryGetValue(jobTypeKey, out int accumulatedReward);
+                weeklyJobRewardTotals[jobTypeKey] = checked(accumulatedReward + jobRewardTotal);
                 RegisterJobBaseSettlementEffects(job, executionCount);
             }
         }
 
-        QueueWeeklyWorkEvent();
+        QueueWeeklyWorkEvent(weeklyJobRewardTotals);
 
         if (!string.IsNullOrEmpty(workBgmPath))
         {
@@ -1385,7 +1601,14 @@ public class JobManager : MonoBehaviour
         }
     }
 
-    private void QueueWeeklyWorkEvent()
+    private static string GetWeeklyJobTypeKey(JobData job)
+    {
+        return job.ischar
+            ? $"角色:{job.npcName}:{job.name}"
+            : $"普通:{job.name}";
+    }
+
+    private void QueueWeeklyWorkEvent(Dictionary<string, int> weeklyJobRewardTotals)
     {
         Dictionary<string, WeeklyWorkEventCandidate> weeklyJobTypes =
             new Dictionary<string, WeeklyWorkEventCandidate>();
@@ -1395,16 +1618,21 @@ public class JobManager : MonoBehaviour
             if (job == null || job.isEmpty || job.workEventIds == null || job.workEventIds.Length == 0)
                 continue;
 
-            string jobTypeKey = job.ischar
-                ? $"角色:{job.npcName}:{job.name}"
-                : $"普通:{job.name}";
+            string jobTypeKey = GetWeeklyJobTypeKey(job);
             if (!weeklyJobTypes.TryGetValue(jobTypeKey, out WeeklyWorkEventCandidate candidate))
             {
+                if (!weeklyJobRewardTotals.TryGetValue(jobTypeKey, out int jobRewardTotal))
+                {
+                    throw new System.InvalidOperationException(
+                        $"打工“{job.name}”已进入事件候选，但缺少本周报酬汇总。");
+                }
+
                 candidate = new WeeklyWorkEventCandidate
                 {
                     job = job,
                     proficiencyLevel = job.ischar ? 0 : GetCurrentJobLevel(job),
-                    affectionLevel = job.ischar ? GetCharacterEventAffectionLevel(job) : 0
+                    affectionLevel = job.ischar ? GetCharacterEventAffectionLevel(job) : 0,
+                    jobRewardTotal = jobRewardTotal
                 };
                 weeklyJobTypes.Add(jobTypeKey, candidate);
             }
@@ -1451,7 +1679,8 @@ public class JobManager : MonoBehaviour
             isCharacterWorkEvent = selectedJob.ischar,
             workEvent = workEvent,
             proficiencyLevel = selectedCandidate.proficiencyLevel,
-            affectionLevel = selectedCandidate.affectionLevel
+            affectionLevel = selectedCandidate.affectionLevel,
+            jobRewardTotal = selectedCandidate.jobRewardTotal
         });
 
         Debug.Log($"[JobManager] 第 {currentWeek} 周抽取打工事件：{selectedJob.name} -> {workEvent.id}。");
@@ -1577,10 +1806,10 @@ public class JobManager : MonoBehaviour
                 throw new System.ArgumentOutOfRangeException(nameof(selectedOption), selectedOption, null);
         }
 
-        checked
-        {
-            totalReward += option.cashDelta;
-        }
+        int cashDelta = CalculateWorkEventCashDelta(
+            _activeWorkEvent.jobRewardTotal,
+            option.cashPercentage);
+        totalReward = checked(totalReward + cashDelta);
 
         if (option.backboneDelta != 0)
         {
@@ -1608,20 +1837,31 @@ public class JobManager : MonoBehaviour
         }
 
         string settlementLog =
-            $"[JobManager] {_activeWorkEvent.jobName} 打工事件“{_activeWorkEvent.workEvent.id}”已结算：现金 {option.cashDelta:+#;-#;0}，骨气 {option.backboneDelta:+#;-#;0}";
+            $"[JobManager] {_activeWorkEvent.jobName} 打工事件“{_activeWorkEvent.workEvent.id}”已结算：" +
+            $"报酬 {option.cashPercentage:+#;-#;0}%（现金 {cashDelta:+#;-#;0}），骨气 {option.backboneDelta:+#;-#;0}";
         if (_activeWorkEvent.isCharacterWorkEvent)
             settlementLog += $"，{_activeWorkEvent.npcName}好感 {option.affectionDelta:+#;-#;0}";
 
         Debug.Log(settlementLog);
-        ShowWorkEventResult(option);
+        ShowWorkEventResult(option, cashDelta);
     }
 
-    private void ShowWorkEventResult(WorkEventOption option)
+    private static int CalculateWorkEventCashDelta(int jobRewardTotal, int cashPercentage)
+    {
+        decimal adjustedReward = jobRewardTotal * (100m + cashPercentage) / 100m;
+        int roundedReward = checked((int)System.Math.Round(
+            adjustedReward,
+            System.MidpointRounding.AwayFromZero));
+        return checked(roundedReward - jobRewardTotal);
+    }
+
+    private void ShowWorkEventResult(WorkEventOption option, int cashDelta)
     {
         _confirmDialogMode = ConfirmDialogMode.WorkEventResult;
         ConfigureWorkEventResultButton();
         confirmDialogText.text =
-            $"{option.resultDescription}\n\n现金 {option.cashDelta:+#;-#;0}\n骨气 {option.backboneDelta:+#;-#;0}";
+            $"{option.resultDescription}\n\n报酬 {option.cashPercentage:+#;-#;0}%（现金 {cashDelta:+#;-#;0}）\n" +
+            $"骨气 {option.backboneDelta:+#;-#;0}";
         if (_activeWorkEvent.isCharacterWorkEvent)
             confirmDialogText.text += $"\n{_activeWorkEvent.npcName}好感 {option.affectionDelta:+#;-#;0}";
         confirmDialogPanel.transform.localScale = Vector3.one * WorkEventDialogScale;
@@ -1677,7 +1917,7 @@ public class JobManager : MonoBehaviour
             changes.Add($"{characterName} {settlementAffectionDeltas[characterName]:+#;-#;0}");
         }
 
-        return "角色好感：" + string.Join("，", changes);
+        return string.Join("，", changes);
     }
 
     private void FillEmptySlotsWithLyingFlat()
@@ -3111,11 +3351,14 @@ public class JobManager : MonoBehaviour
             ? "升级：" + string.Join(", ", levelUpJobs)
             : "本周无升级";
         string affectionSummary = GetSettlementAffectionText();
-        levelUpText.text = string.IsNullOrEmpty(affectionSummary)
-            ? levelUpSummary
-            : $"{levelUpSummary}\n{affectionSummary}";
+        levelUpText.text = levelUpSummary;
+        UpdateSettlementAffectionRow(affectionSummary);
 
         SettlementPanel.SetActive(true);
+        Canvas.ForceUpdateCanvases();
+        LayoutRebuilder.ForceRebuildLayoutImmediate(settlementContent);
+        settlementScrollRect.StopMovement();
+        settlementScrollRect.verticalNormalizedPosition = 1f;
     }
     #endregion
 

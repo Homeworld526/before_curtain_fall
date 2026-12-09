@@ -30,7 +30,7 @@ namespace GameSystem
     public class WorkEventOption
     {
         public string text;
-        public int cashDelta;
+        public int cashPercentage;
         public int backboneDelta;
         public int affectionDelta;
         public string resultDescription;

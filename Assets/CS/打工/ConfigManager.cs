@@ -295,8 +295,8 @@ public class ConfigManager : MonoBehaviour
             resultDescription = cols[startIndex + 2].Trim()
         };
         int[] deltas = ParseOptionDeltas(
-            cols[startIndex + 1], 2, resourceName, rowIndex, optionIndex, "钱|骨气");
-        option.cashDelta = deltas[0];
+            cols[startIndex + 1], 2, resourceName, rowIndex, optionIndex, "报酬百分比|骨气");
+        option.cashPercentage = deltas[0];
         option.backboneDelta = deltas[1];
 
         if (string.IsNullOrWhiteSpace(option.text) || string.IsNullOrWhiteSpace(option.resultDescription))
@@ -321,8 +321,8 @@ public class ConfigManager : MonoBehaviour
             resultDescription = cols[startIndex + 2].Trim()
         };
         int[] deltas = ParseOptionDeltas(
-            cols[startIndex + 1], 3, resourceName, rowIndex, optionIndex, "钱|骨气|好感度");
-        option.cashDelta = deltas[0];
+            cols[startIndex + 1], 3, resourceName, rowIndex, optionIndex, "报酬百分比|骨气|好感度");
+        option.cashPercentage = deltas[0];
         option.backboneDelta = deltas[1];
         option.affectionDelta = deltas[2];
 
