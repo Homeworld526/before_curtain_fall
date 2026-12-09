@@ -71,25 +71,23 @@ public class ConfigManager : MonoBehaviour
             return;
         }
 
-        string[] lines = DecodeCsvText(text).Split('\n');
-        Debug.Log($"[LoadCsv] {resourceName} 共有 {lines.Length} 行");
+        List<string[]> rows = ParseCsvRows(DecodeCsvText(text), resourceName);
+        Debug.Log($"[LoadCsv] {resourceName} 共有 {rows.Count} 行");
         
-        if (lines.Length < 2) 
+        if (rows.Count < 2)
         {
-            Debug.LogWarning($"[LoadCsv] {resourceName} 行数不足，只有 {lines.Length} 行");
+            Debug.LogWarning($"[LoadCsv] {resourceName} 行数不足，只有 {rows.Count} 行");
             return;
         }
 
         // 跳过表头 (i=1)
-        for (int i = 1; i < lines.Length; i++)
+        for (int i = 1; i < rows.Count; i++)
         {
-            if (string.IsNullOrWhiteSpace(lines[i])) continue;
-
-            // 处理可能的回车符
-            string line = lines[i].Replace("\r", "");
-            string[] cols = line.Split(','); // 假设逗号分隔，如果是分号请修改
+            string[] cols = rows[i];
+            if (IsBlankCsvRow(cols)) continue;
             
-            Debug.Log($"[LoadCsv] {resourceName} 第 {i} 行: {cols.Length} 列, 内容: {line.Substring(0, Mathf.Min(50, line.Length))}...");
+            string rowPreview = string.Join(",", cols);
+            Debug.Log($"[LoadCsv] {resourceName} 第 {i} 行: {cols.Length} 列, 内容: {rowPreview.Substring(0, Mathf.Min(50, rowPreview.Length))}...");
             
             // 角色打工第20列为可选的角色打工事件 ID 组，以兼容已有配置。
             int requiredCols = isCharacter ? 19 : 16;
@@ -186,18 +184,18 @@ public class ConfigManager : MonoBehaviour
         if (text == null)
             throw new FileNotFoundException($"未找到打工事件配置: {WorkEventsResourcePath}");
 
-        string[] lines = DecodeCsvText(text).Split('\n');
-        if (lines.Length < 2)
+        List<string[]> rows = ParseCsvRows(DecodeCsvText(text), WorkEventsResourcePath);
+        if (rows.Count < 2)
         {
             throw new InvalidDataException($"[LoadWorkEvents] {WorkEventsResourcePath} 至少需要表头和一条事件配置。");
         }
 
-        for (int i = 1; i < lines.Length; i++)
+        for (int i = 1; i < rows.Count; i++)
         {
-            if (string.IsNullOrWhiteSpace(lines[i]))
+            string[] cols = rows[i];
+            if (IsBlankCsvRow(cols))
                 continue;
 
-            string[] cols = lines[i].Replace("\r", "").Split(',');
             if (cols.Length != WorkEventColumnCount)
             {
                 throw new InvalidDataException(
@@ -236,19 +234,19 @@ public class ConfigManager : MonoBehaviour
         if (text == null)
             throw new FileNotFoundException($"未找到角色打工事件配置: {CharacterWorkEventsResourcePath}");
 
-        string[] lines = DecodeCsvText(text).Split('\n');
-        if (lines.Length == 0 || string.IsNullOrWhiteSpace(lines[0]))
+        List<string[]> rows = ParseCsvRows(DecodeCsvText(text), CharacterWorkEventsResourcePath);
+        if (rows.Count == 0 || IsBlankCsvRow(rows[0]))
         {
             throw new InvalidDataException(
                 $"[LoadCharacterWorkEvents] {CharacterWorkEventsResourcePath} 缺少表头。");
         }
 
-        for (int i = 1; i < lines.Length; i++)
+        for (int i = 1; i < rows.Count; i++)
         {
-            if (string.IsNullOrWhiteSpace(lines[i]))
+            string[] cols = rows[i];
+            if (IsBlankCsvRow(cols))
                 continue;
 
-            string[] cols = lines[i].Replace("\r", "").Split(',');
             if (cols.Length != CharacterWorkEventColumnCount)
             {
                 throw new InvalidDataException(
@@ -431,14 +429,115 @@ public class ConfigManager : MonoBehaviour
         }
     }
 
+    private static List<string[]> ParseCsvRows(string csvText, string resourceName)
+    {
+        List<string[]> rows = new List<string[]>();
+        List<string> row = new List<string>();
+        StringBuilder field = new StringBuilder();
+        bool inQuotes = false;
+        bool quotedFieldClosed = false;
+
+        for (int i = 0; i < csvText.Length; i++)
+        {
+            char current = csvText[i];
+
+            if (inQuotes)
+            {
+                if (current == '"')
+                {
+                    if (i + 1 < csvText.Length && csvText[i + 1] == '"')
+                    {
+                        field.Append('"');
+                        i++;
+                    }
+                    else
+                    {
+                        inQuotes = false;
+                        quotedFieldClosed = true;
+                    }
+                }
+                else if (current == '\r')
+                {
+                    if (i + 1 < csvText.Length && csvText[i + 1] == '\n')
+                        i++;
+                    field.Append('\n');
+                }
+                else
+                {
+                    field.Append(current);
+                }
+
+                continue;
+            }
+
+            if (quotedFieldClosed && current != ',' && current != '\r' && current != '\n')
+            {
+                throw new InvalidDataException(
+                    $"[ParseCsv] {resourceName} 第 {rows.Count + 1} 行的引号字段结束后包含非法字符“{current}”。");
+            }
+
+            if (current == '"')
+            {
+                if (field.Length > 0 || quotedFieldClosed)
+                {
+                    throw new InvalidDataException(
+                        $"[ParseCsv] {resourceName} 第 {rows.Count + 1} 行包含位置非法的双引号。");
+                }
+
+                inQuotes = true;
+            }
+            else if (current == ',')
+            {
+                row.Add(field.ToString());
+                field.Clear();
+                quotedFieldClosed = false;
+            }
+            else if (current == '\r' || current == '\n')
+            {
+                if (current == '\r' && i + 1 < csvText.Length && csvText[i + 1] == '\n')
+                    i++;
+
+                row.Add(field.ToString());
+                rows.Add(row.ToArray());
+                row.Clear();
+                field.Clear();
+                quotedFieldClosed = false;
+            }
+            else
+            {
+                field.Append(current);
+            }
+        }
+
+        if (inQuotes)
+        {
+            throw new InvalidDataException(
+                $"[ParseCsv] {resourceName} 第 {rows.Count + 1} 行存在未闭合的双引号字段。");
+        }
+
+        if (row.Count > 0 || field.Length > 0 || quotedFieldClosed)
+        {
+            row.Add(field.ToString());
+            rows.Add(row.ToArray());
+        }
+
+        return rows;
+    }
+
+    private static bool IsBlankCsvRow(string[] row)
+    {
+        return row.Length == 0 || (row.Length == 1 && string.IsNullOrWhiteSpace(row[0]));
+    }
+
     private int ParseThirdChoiceRequiredLevel(string value, string resourceName, int rowIndex)
     {
         return value.Trim() switch
         {
+            "新手" => 0,
             "熟手" => 1,
             "老手" => 2,
             _ => throw new InvalidDataException(
-                $"[LoadCsv] {resourceName} 第 {rowIndex} 行第三个打工选项的熟练度条件必须为“熟手”或“老手”，实际为“{value}”。")
+                $"[LoadCsv] {resourceName} 第 {rowIndex} 行第三个打工选项的熟练度条件必须为“新手”、“熟手”或“老手”，实际为“{value}”。")
         };
     }
 

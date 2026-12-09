@@ -1524,10 +1524,10 @@ public class JobManager : MonoBehaviour
 
     private bool IsThirdOptionAvailable(WorkEventData workEvent, int jobLevel)
     {
-        if (workEvent.thirdOptionRequiredLevel != 1 && workEvent.thirdOptionRequiredLevel != 2)
+        if (workEvent.thirdOptionRequiredLevel < 0 || workEvent.thirdOptionRequiredLevel > 2)
         {
             throw new System.InvalidOperationException(
-                $"打工事件“{workEvent.id}”的第三个选择项熟练度条件必须为熟手或老手。");
+                $"打工事件“{workEvent.id}”的第三个选择项熟练度条件必须为新手、熟手或老手。");
         }
 
         return jobLevel >= workEvent.thirdOptionRequiredLevel;
