@@ -1875,7 +1875,7 @@ public class JobManager : MonoBehaviour
             settlementLog += $"，{_activeWorkEvent.npcName}好感 {option.affectionDelta:+#;-#;0}";
 
         Debug.Log(settlementLog);
-        ShowWorkEventResult(option, cashDelta);
+        ShowWorkEventResult(option);
     }
 
     private static int CalculateWorkEventCashDelta(int jobRewardTotal, int cashPercentage)
@@ -1887,15 +1887,22 @@ public class JobManager : MonoBehaviour
         return checked(roundedReward - jobRewardTotal);
     }
 
-    private void ShowWorkEventResult(WorkEventOption option, int cashDelta)
+    private void ShowWorkEventResult(WorkEventOption option)
     {
         _confirmDialogMode = ConfirmDialogMode.WorkEventResult;
         ConfigureWorkEventResultButton();
-        confirmDialogText.text =
-            $"{option.resultDescription}\n\n报酬 {option.cashPercentage:+#;-#;0}%（现金 {cashDelta:+#;-#;0}）\n" +
-            $"骨气 {option.backboneDelta:+#;-#;0}";
+
+        List<string> effectDescriptions = new List<string>();
+        if (option.cashPercentage != 0)
+            effectDescriptions.Add($"报酬 {option.cashPercentage:+#;-#;0}%");
+        if (option.backboneDelta != 0)
+            effectDescriptions.Add($"骨气 {option.backboneDelta:+#;-#;0}");
         if (_activeWorkEvent.isCharacterWorkEvent)
-            confirmDialogText.text += $"\n{_activeWorkEvent.npcName}好感 {option.affectionDelta:+#;-#;0}";
+            effectDescriptions.Add($"{_activeWorkEvent.npcName}好感 {option.affectionDelta:+#;-#;0}");
+
+        confirmDialogText.text = effectDescriptions.Count > 0
+            ? $"{option.resultDescription}\n\n{string.Join("\n", effectDescriptions)}"
+            : option.resultDescription;
         confirmDialogPanel.transform.localScale = Vector3.one * WorkEventDialogScale;
         confirmDialogPanel.SetActive(true);
     }
