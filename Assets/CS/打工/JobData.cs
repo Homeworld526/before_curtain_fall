@@ -9,6 +9,14 @@ namespace GameSystem
     [Serializable]
     public enum LuckType { Lucky, Normal, Unlucky }
 
+    [Serializable]
+    public enum BackboneRequirementType
+    {
+        None = 0,
+        AtLeast = 1,
+        AtMost = 2
+    }
+
     // 更新：一天三个时段
     [Serializable]
     public enum TimeSlot { Morning, Afternoon, Night }
@@ -44,6 +52,8 @@ namespace GameSystem
         public int thirdOptionRequiredLevel;
         public int requiredAffectionLevel;
         public int thirdOptionRequiredAffectionLevel;
+        public BackboneRequirementType thirdOptionBackboneRequirementType;
+        public int thirdOptionBackboneRequirementValue;
         public WorkEventOption option1;
         public WorkEventOption option2;
         public WorkEventOption option3;

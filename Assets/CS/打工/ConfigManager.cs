@@ -10,8 +10,8 @@ public class ConfigManager : MonoBehaviour
     private const string CharacterJobsResourcePath = "SchemaTable/Configs/CharacterJobs";
     private const string WorkEventsResourcePath = "SchemaTable/Configs/WorkEvents";
     private const string CharacterWorkEventsResourcePath = "SchemaTable/Configs/CharacterWorkEvents";
-    private const int WorkEventColumnCount = 12;
-    private const int CharacterWorkEventColumnCount = 13;
+    private const int WorkEventColumnCount = 14;
+    private const int CharacterWorkEventColumnCount = 15;
     private static readonly UTF8Encoding StrictUtf8 = new UTF8Encoding(false, true);
     private static readonly Encoding Gb18030 = Encoding.GetEncoding(936);
 
@@ -207,10 +207,16 @@ public class ConfigManager : MonoBehaviour
                 id = cols[0].Trim(),
                 description = cols[1].Trim(),
                 thirdOptionRequiredLevel = ParseThirdChoiceRequiredLevel(cols[2], WorkEventsResourcePath, i),
-                option1 = CreateWorkEventOption(cols, 3, WorkEventsResourcePath, i, 1),
-                option2 = CreateWorkEventOption(cols, 6, WorkEventsResourcePath, i, 2),
-                option3 = CreateWorkEventOption(cols, 9, WorkEventsResourcePath, i, 3)
+                option1 = CreateWorkEventOption(cols, 5, WorkEventsResourcePath, i, 1),
+                option2 = CreateWorkEventOption(cols, 8, WorkEventsResourcePath, i, 2),
+                option3 = CreateWorkEventOption(cols, 11, WorkEventsResourcePath, i, 3)
             };
+            ParseThirdOptionBackboneRequirement(
+                cols[3],
+                cols[4],
+                WorkEventsResourcePath,
+                i,
+                workEvent);
 
             if (string.IsNullOrWhiteSpace(workEvent.id) || string.IsNullOrWhiteSpace(workEvent.description))
             {
@@ -261,10 +267,16 @@ public class ConfigManager : MonoBehaviour
                     cols[2], CharacterWorkEventsResourcePath, i, "事件解锁好感度要求"),
                 thirdOptionRequiredAffectionLevel = ParseNonNegativeInt(
                     cols[3], CharacterWorkEventsResourcePath, i, "第三选项解锁好感度要求"),
-                option1 = CreateCharacterWorkEventOption(cols, 4, CharacterWorkEventsResourcePath, i, 1),
-                option2 = CreateCharacterWorkEventOption(cols, 7, CharacterWorkEventsResourcePath, i, 2),
-                option3 = CreateCharacterWorkEventOption(cols, 10, CharacterWorkEventsResourcePath, i, 3)
+                option1 = CreateCharacterWorkEventOption(cols, 6, CharacterWorkEventsResourcePath, i, 1),
+                option2 = CreateCharacterWorkEventOption(cols, 9, CharacterWorkEventsResourcePath, i, 2),
+                option3 = CreateCharacterWorkEventOption(cols, 12, CharacterWorkEventsResourcePath, i, 3)
             };
+            ParseThirdOptionBackboneRequirement(
+                cols[4],
+                cols[5],
+                CharacterWorkEventsResourcePath,
+                i,
+                workEvent);
 
             if (string.IsNullOrWhiteSpace(workEvent.id) || string.IsNullOrWhiteSpace(workEvent.description))
             {
@@ -550,6 +562,43 @@ public class ConfigManager : MonoBehaviour
         }
 
         return parsedValue;
+    }
+
+    private static void ParseThirdOptionBackboneRequirement(
+        string typeValue,
+        string requirementValue,
+        string resourceName,
+        int rowIndex,
+        WorkEventData workEvent)
+    {
+        if (!int.TryParse(typeValue.Trim(), out int parsedType) || parsedType < 0 || parsedType > 2)
+        {
+            throw new InvalidDataException(
+                $"[LoadCsv] {resourceName} 第 {rowIndex} 行“选项三骨气要求类型”只能为 0、1 或 2，实际为“{typeValue}”。");
+        }
+
+        BackboneRequirementType requirementType = (BackboneRequirementType)parsedType;
+        if (requirementType == BackboneRequirementType.None)
+        {
+            if (!string.IsNullOrWhiteSpace(requirementValue))
+            {
+                throw new InvalidDataException(
+                    $"[LoadCsv] {resourceName} 第 {rowIndex} 行“选项三骨气要求类型”为 0 时，“选项三骨气要求数值”必须留空。");
+            }
+
+            workEvent.thirdOptionBackboneRequirementType = requirementType;
+            workEvent.thirdOptionBackboneRequirementValue = 0;
+            return;
+        }
+
+        if (!int.TryParse(requirementValue.Trim(), out int parsedRequirementValue))
+        {
+            throw new InvalidDataException(
+                $"[LoadCsv] {resourceName} 第 {rowIndex} 行“选项三骨气要求数值”必须为整数，实际为“{requirementValue}”。");
+        }
+
+        workEvent.thirdOptionBackboneRequirementType = requirementType;
+        workEvent.thirdOptionBackboneRequirementValue = parsedRequirementValue;
     }
 
     TimeType ParseTimeType(string str, bool isChar)

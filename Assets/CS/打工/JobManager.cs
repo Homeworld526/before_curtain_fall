@@ -1759,7 +1759,8 @@ public class JobManager : MonoBehaviour
                 $"打工事件“{workEvent.id}”的第三个选择项熟练度条件必须为新手、熟手或老手。");
         }
 
-        return jobLevel >= workEvent.thirdOptionRequiredLevel;
+        return jobLevel >= workEvent.thirdOptionRequiredLevel
+            && IsThirdOptionBackboneRequirementSatisfied(workEvent);
     }
 
     private bool IsCharacterThirdOptionAvailable(WorkEventData workEvent, int affectionLevel)
@@ -1770,7 +1771,24 @@ public class JobManager : MonoBehaviour
                 $"角色打工事件“{workEvent.id}”的第三个选择项好感度条件不能小于 0。");
         }
 
-        return affectionLevel >= workEvent.thirdOptionRequiredAffectionLevel;
+        return affectionLevel >= workEvent.thirdOptionRequiredAffectionLevel
+            && IsThirdOptionBackboneRequirementSatisfied(workEvent);
+    }
+
+    private bool IsThirdOptionBackboneRequirementSatisfied(WorkEventData workEvent)
+    {
+        switch (workEvent.thirdOptionBackboneRequirementType)
+        {
+            case BackboneRequirementType.None:
+                return true;
+            case BackboneRequirementType.AtLeast:
+                return BackboneSystem.CurrentValue >= workEvent.thirdOptionBackboneRequirementValue;
+            case BackboneRequirementType.AtMost:
+                return BackboneSystem.CurrentValue <= workEvent.thirdOptionBackboneRequirementValue;
+            default:
+                throw new System.InvalidOperationException(
+                    $"打工事件“{workEvent.id}”的第三个选择项骨气要求类型必须为 0、1 或 2。");
+        }
     }
 
     private bool IsActiveWorkEventThirdOptionAvailable()
@@ -1797,7 +1815,7 @@ public class JobManager : MonoBehaviour
                 {
                     string requirementName = _activeWorkEvent.isCharacterWorkEvent ? "好感度" : "熟练度";
                     throw new System.InvalidOperationException(
-                        $"打工“{_activeWorkEvent.jobName}”当前{requirementName}不满足第三个选择项的显示条件。");
+                        $"打工“{_activeWorkEvent.jobName}”当前{requirementName}或骨气值不满足第三个选择项的显示条件。");
                 }
 
                 option = _activeWorkEvent.workEvent.option3;
