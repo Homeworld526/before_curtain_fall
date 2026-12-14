@@ -1338,6 +1338,45 @@ private IEnumerator UpdateOpponentPicAsync(DialogNode tmp, bool instant = false)
         EndDialog();
     }
 
+    public bool CanGmSkipCurrentSegment => monitoringMouse && !_endingDialog;
+
+    /// <summary>
+    /// GM 沿当前剧情路径跳转：存在选项时停在选项前一条，否则跳到路径结束节点。
+    /// 中间节点不会被执行，因此也不会结算其中配置的数值变化。
+    /// </summary>
+    public void GmSkipCurrentSegment()
+    {
+        if (!CanGmSkipCurrentSegment)
+            throw new InvalidOperationException("[GM] 当前没有正在播放的剧情，无法跳过剧情段。");
+
+        int previousDialogIndex = tree.ShowDialog().index;
+        int targetNodePosition = tree.GetGmSkipTargetPosition(out bool stopsBeforeChoice);
+
+        _shakeEffect.ResetEffect();
+        StopAllCoroutines();
+        ResetAutoPlay();
+        skipRoutine = null;
+        LoadRoutine = null;
+        TextPrintCor = null;
+        _picProcessCor = null;
+        _soundProcessCor = null;
+        _autoTransitionProcessedIndex = -1;
+        ForceNoClickSkip = false;
+
+        if (skipLoading)
+        {
+            ShowBigPic.Instance.Hide();
+            skipLoading = false;
+        }
+
+        _endingDialog = false;
+        StartDialog(targetNodePosition);
+        clickDelay++;
+
+        string targetDescription = stopsBeforeChoice ? "选项前一条" : "当前路径结束节点";
+        Debug.Log($"[GM] 已从剧情节点 {previousDialogIndex} 跳到{targetDescription} {tree.ShowDialog().index}。");
+    }
+
     private IEnumerator WaitForNoClickSkip()
     {
         while (ForceNoClickSkip)

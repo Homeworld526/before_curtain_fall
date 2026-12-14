@@ -158,6 +158,48 @@ public class DialogTree
         currentIndex = startIndex;
     }
 
+    public int GetGmSkipTargetPosition(out bool stopsBeforeChoice)
+    {
+        if (tree.Count == 0)
+            throw new InvalidOperationException("当前剧情表没有可跳转的剧情节点。");
+        if (currentIndex < 0 || currentIndex >= tree.Count)
+            throw new InvalidOperationException("当前剧情节点无效，无法计算 GM 跳过目标。");
+
+        var visited = new HashSet<int>();
+        int targetIndex = currentIndex;
+        visited.Add(targetIndex);
+
+        while (true)
+        {
+            DialogNode target = tree[targetIndex];
+            if (target.links.Count > 1)
+            {
+                stopsBeforeChoice = true;
+                return targetIndex;
+            }
+
+            if (target.type == DialogType.End || target.links.Count == 0)
+            {
+                stopsBeforeChoice = false;
+                return targetIndex;
+            }
+
+            int nextIndex = target.links[0].targetIndex;
+            if (nextIndex < 0 || nextIndex >= tree.Count)
+            {
+                throw new InvalidOperationException(
+                    $"剧情节点 {target.index} 的后续节点索引 {nextIndex} 无效，无法计算 GM 跳过目标。");
+            }
+            if (!visited.Add(nextIndex))
+            {
+                throw new InvalidOperationException(
+                    $"剧情节点 {target.index} 的后续路径形成循环，无法计算 GM 跳过目标。");
+            }
+
+            targetIndex = nextIndex;
+        }
+    }
+
     /// <summary>
     /// 返回当前节点的第一个子节点
     /// </summary>

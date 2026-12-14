@@ -41,6 +41,7 @@ public sealed class GmDebugMenu : MonoBehaviour
     private Button _adjustResourcesButton;
     private Button _toggleBackboneDisplayButton;
     private Button _toggleFastDialogButton;
+    private Button _skipCurrentDialogButton;
 
     private GameObject _resourceAdjustmentPanel;
     private GameObject _resourceTypeOptionsPanel;
@@ -265,6 +266,10 @@ public sealed class GmDebugMenu : MonoBehaviour
             _unlockAllJobsButton.onClick.AddListener(UnlockAllJobs);
             menuItems.Add(_unlockAllJobsButton);
 
+            _skipCurrentDialogButton = CreateButton(_menuPanel.GetComponent<RectTransform>(), "跳过当前剧情段", new Vector2(MenuWidth, MenuItemHeight), new Color(0.2f, 0.29f, 0.32f, 0.98f));
+            _skipCurrentDialogButton.onClick.AddListener(SkipCurrentDialogSegment);
+            menuItems.Add(_skipCurrentDialogButton);
+
             _adjustResourcesButton = CreateButton(_menuPanel.GetComponent<RectTransform>(), "数值增减", new Vector2(MenuWidth, MenuItemHeight), new Color(0.2f, 0.29f, 0.32f, 0.98f));
             _adjustResourcesButton.onClick.AddListener(ToggleResourceAdjustmentPanel);
             menuItems.Add(_adjustResourcesButton);
@@ -360,9 +365,29 @@ public sealed class GmDebugMenu : MonoBehaviour
         _menuPanel.SetActive(!_menuPanel.activeSelf);
         if (_menuPanel.activeSelf)
         {
+            RefreshSkipCurrentDialogButton();
             RefreshFastDialogButtonLabel();
             RefreshBackboneDisplayButtonLabel();
         }
+    }
+
+    private void RefreshSkipCurrentDialogButton()
+    {
+        if (_skipCurrentDialogButton == null)
+            return;
+
+        DialogVisual dialogVisual = DialogVisual.Instance;
+        _skipCurrentDialogButton.interactable = dialogVisual != null && dialogVisual.CanGmSkipCurrentSegment;
+    }
+
+    private void SkipCurrentDialogSegment()
+    {
+        DialogVisual dialogVisual = DialogVisual.Instance;
+        if (dialogVisual == null)
+            throw new InvalidOperationException("[GM] 当前场景缺少 DialogVisual，无法跳过剧情。");
+
+        dialogVisual.GmSkipCurrentSegment();
+        _menuPanel.SetActive(false);
     }
 
     private void ToggleFastDialog()
