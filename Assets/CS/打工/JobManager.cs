@@ -1578,7 +1578,7 @@ public class JobManager : MonoBehaviour
             }
         }
 
-        QueueWeeklyWorkEvent(weeklyJobRewardTotals);
+        QueueWeeklyWorkEvents(weeklyJobRewardTotals);
 
         if (!string.IsNullOrEmpty(workBgmPath))
         {
@@ -1608,7 +1608,7 @@ public class JobManager : MonoBehaviour
             : $"普通:{job.name}";
     }
 
-    private void QueueWeeklyWorkEvent(Dictionary<string, int> weeklyJobRewardTotals)
+    private void QueueWeeklyWorkEvents(Dictionary<string, int> weeklyJobRewardTotals)
     {
         Dictionary<string, WeeklyWorkEventCandidate> weeklyJobTypes =
             new Dictionary<string, WeeklyWorkEventCandidate>();
@@ -1653,13 +1653,25 @@ public class JobManager : MonoBehaviour
             }
         }
 
-        List<WeeklyWorkEventCandidate> candidates = new List<WeeklyWorkEventCandidate>();
+        List<WeeklyWorkEventCandidate> normalCandidates = new List<WeeklyWorkEventCandidate>();
+        List<WeeklyWorkEventCandidate> characterCandidates = new List<WeeklyWorkEventCandidate>();
         foreach (WeeklyWorkEventCandidate candidate in weeklyJobTypes.Values)
         {
-            if (candidate.eligibleEventIds.Count > 0)
-                candidates.Add(candidate);
+            if (candidate.eligibleEventIds.Count == 0)
+                continue;
+
+            if (candidate.job.ischar)
+                characterCandidates.Add(candidate);
+            else
+                normalCandidates.Add(candidate);
         }
 
+        QueueRandomWeeklyWorkEvent(normalCandidates);
+        QueueRandomWeeklyWorkEvent(characterCandidates);
+    }
+
+    private void QueueRandomWeeklyWorkEvent(List<WeeklyWorkEventCandidate> candidates)
+    {
         if (candidates.Count == 0)
             return;
 
@@ -1683,7 +1695,9 @@ public class JobManager : MonoBehaviour
             jobRewardTotal = selectedCandidate.jobRewardTotal
         });
 
-        Debug.Log($"[JobManager] 第 {currentWeek} 周抽取打工事件：{selectedJob.name} -> {workEvent.id}。");
+        string poolName = selectedJob.ischar ? "角色打工池" : "普通打工池";
+        Debug.Log(
+            $"[JobManager] 第 {currentWeek} 周从{poolName}抽取打工事件：{selectedJob.name} -> {workEvent.id}。");
     }
 
     private int GetCharacterEventAffectionLevel(JobData job)
@@ -2291,7 +2305,7 @@ public class JobManager : MonoBehaviour
                 skipCGBtn.gameObject.SetActive(false);
             }
 
-            // CG 已完整播放或被跳过后，统一处理本周唯一的打工事件。
+            // CG 已完整播放或被跳过后，依次处理普通打工池和角色打工池抽取的事件。
             yield return StartCoroutine(PlayQueuedWorkEvents());
 
             // 在进入小剧场前隐藏整个打工UI，避免跳过小剧场时闪现
