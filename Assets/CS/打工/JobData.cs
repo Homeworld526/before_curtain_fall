@@ -48,6 +48,7 @@ namespace GameSystem
     public class WorkEventData
     {
         public string id;
+        public string title;
         public string description;
         public int thirdOptionRequiredLevel;
         public int requiredAffectionLevel;

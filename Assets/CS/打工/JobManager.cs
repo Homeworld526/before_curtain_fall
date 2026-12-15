@@ -1760,7 +1760,8 @@ public class JobManager : MonoBehaviour
             _activeWorkEvent.workEvent.option2.text,
             showThirdChoice,
             _activeWorkEvent.workEvent.option3.text);
-        confirmDialogText.text = _activeWorkEvent.workEvent.description;
+        confirmDialogText.text =
+            $"{_activeWorkEvent.workEvent.title}\n\n{_activeWorkEvent.workEvent.description}";
         confirmDialogPanel.transform.localScale = Vector3.one * WorkEventDialogScale;
         confirmDialogPanel.SetActive(true);
     }

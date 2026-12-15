@@ -10,8 +10,8 @@ public class ConfigManager : MonoBehaviour
     private const string CharacterJobsResourcePath = "SchemaTable/Configs/CharacterJobs";
     private const string WorkEventsResourcePath = "SchemaTable/Configs/WorkEvents";
     private const string CharacterWorkEventsResourcePath = "SchemaTable/Configs/CharacterWorkEvents";
-    private const int WorkEventColumnCount = 14;
-    private const int CharacterWorkEventColumnCount = 15;
+    private const int WorkEventColumnCount = 15;
+    private const int CharacterWorkEventColumnCount = 16;
     private static readonly UTF8Encoding StrictUtf8 = new UTF8Encoding(false, true);
     private static readonly Encoding Gb18030 = Encoding.GetEncoding(936);
 
@@ -205,23 +205,26 @@ public class ConfigManager : MonoBehaviour
             WorkEventData workEvent = new WorkEventData
             {
                 id = cols[0].Trim(),
-                description = cols[1].Trim(),
-                thirdOptionRequiredLevel = ParseThirdChoiceRequiredLevel(cols[2], WorkEventsResourcePath, i),
-                option1 = CreateWorkEventOption(cols, 5, WorkEventsResourcePath, i, 1),
-                option2 = CreateWorkEventOption(cols, 8, WorkEventsResourcePath, i, 2),
-                option3 = CreateWorkEventOption(cols, 11, WorkEventsResourcePath, i, 3)
+                title = cols[1].Trim(),
+                description = cols[2].Trim(),
+                thirdOptionRequiredLevel = ParseThirdChoiceRequiredLevel(cols[3], WorkEventsResourcePath, i),
+                option1 = CreateWorkEventOption(cols, 6, WorkEventsResourcePath, i, 1),
+                option2 = CreateWorkEventOption(cols, 9, WorkEventsResourcePath, i, 2),
+                option3 = CreateWorkEventOption(cols, 12, WorkEventsResourcePath, i, 3)
             };
             ParseThirdOptionBackboneRequirement(
-                cols[3],
                 cols[4],
+                cols[5],
                 WorkEventsResourcePath,
                 i,
                 workEvent);
 
-            if (string.IsNullOrWhiteSpace(workEvent.id) || string.IsNullOrWhiteSpace(workEvent.description))
+            if (string.IsNullOrWhiteSpace(workEvent.id)
+                || string.IsNullOrWhiteSpace(workEvent.title)
+                || string.IsNullOrWhiteSpace(workEvent.description))
             {
                 throw new InvalidDataException(
-                    $"[LoadWorkEvents] {WorkEventsResourcePath} 第 {i} 行缺少事件 ID 或事件描述。");
+                    $"[LoadWorkEvents] {WorkEventsResourcePath} 第 {i} 行缺少事件 ID、标题或描述。");
             }
 
             if (workEvents.ContainsKey(workEvent.id))
@@ -262,26 +265,29 @@ public class ConfigManager : MonoBehaviour
             WorkEventData workEvent = new WorkEventData
             {
                 id = cols[0].Trim(),
-                description = cols[1].Trim(),
+                title = cols[1].Trim(),
+                description = cols[2].Trim(),
                 requiredAffectionLevel = ParseNonNegativeInt(
-                    cols[2], CharacterWorkEventsResourcePath, i, "事件解锁好感度要求"),
+                    cols[3], CharacterWorkEventsResourcePath, i, "事件解锁好感度要求"),
                 thirdOptionRequiredAffectionLevel = ParseNonNegativeInt(
-                    cols[3], CharacterWorkEventsResourcePath, i, "第三选项解锁好感度要求"),
-                option1 = CreateCharacterWorkEventOption(cols, 6, CharacterWorkEventsResourcePath, i, 1),
-                option2 = CreateCharacterWorkEventOption(cols, 9, CharacterWorkEventsResourcePath, i, 2),
-                option3 = CreateCharacterWorkEventOption(cols, 12, CharacterWorkEventsResourcePath, i, 3)
+                    cols[4], CharacterWorkEventsResourcePath, i, "第三选项解锁好感度要求"),
+                option1 = CreateCharacterWorkEventOption(cols, 7, CharacterWorkEventsResourcePath, i, 1),
+                option2 = CreateCharacterWorkEventOption(cols, 10, CharacterWorkEventsResourcePath, i, 2),
+                option3 = CreateCharacterWorkEventOption(cols, 13, CharacterWorkEventsResourcePath, i, 3)
             };
             ParseThirdOptionBackboneRequirement(
-                cols[4],
                 cols[5],
+                cols[6],
                 CharacterWorkEventsResourcePath,
                 i,
                 workEvent);
 
-            if (string.IsNullOrWhiteSpace(workEvent.id) || string.IsNullOrWhiteSpace(workEvent.description))
+            if (string.IsNullOrWhiteSpace(workEvent.id)
+                || string.IsNullOrWhiteSpace(workEvent.title)
+                || string.IsNullOrWhiteSpace(workEvent.description))
             {
                 throw new InvalidDataException(
-                    $"[LoadCharacterWorkEvents] {CharacterWorkEventsResourcePath} 第 {i} 行缺少事件 ID 或事件描述。");
+                    $"[LoadCharacterWorkEvents] {CharacterWorkEventsResourcePath} 第 {i} 行缺少事件 ID、标题或描述。");
             }
 
             if (characterWorkEvents.ContainsKey(workEvent.id))
