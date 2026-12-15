@@ -10,6 +10,10 @@ public class JobManager : MonoBehaviour
 {
     private const string WorkCgResourceDirectory = "CG/WorkCG";
     private const float WorkEventDialogScale = 2f;
+    private const float WorkEventChoiceTextVerticalOffset = 40f;
+    private const float WorkEventResultTextWidth = 620f;
+    private const float WorkEventResultTextHeight = 190f;
+    private const float WorkEventResultTextVerticalOffset = -35f;
     private const int WeeklyCgCount = 3;
 
     #region 单例
@@ -230,6 +234,9 @@ public class JobManager : MonoBehaviour
     private Vector2 confirmYesButtonOriginalPosition;
     private Vector2 confirmNoButtonOriginalPosition;
     private Vector2 confirmThirdButtonOriginalPosition;
+    private bool hasCachedConfirmDialogTextPosition;
+    private Vector2 confirmDialogTextOriginalPosition;
+    private Vector2 confirmDialogTextOriginalSize;
 
     //private GameObject workBackground;
     //public float moveRange = 30f;
@@ -669,6 +676,7 @@ public class JobManager : MonoBehaviour
     private void RestoreConfirmationButtonVisuals()
     {
         DisableWorkEventResultDismissal();
+        RestoreConfirmDialogTextPosition();
 
         if (confirmYesBtn != null)
             confirmYesBtn.gameObject.SetActive(true);
@@ -700,6 +708,46 @@ public class JobManager : MonoBehaviour
             if (confirmThirdBtn != null)
                 ((RectTransform)confirmThirdBtn.transform).anchoredPosition = confirmThirdButtonOriginalPosition;
         }
+    }
+
+    private void SetWorkEventChoiceTextPosition()
+    {
+        RectTransform textRect = confirmDialogText.rectTransform;
+        CacheConfirmDialogTextLayout(textRect);
+
+        textRect.anchoredPosition = confirmDialogTextOriginalPosition
+            + new Vector2(0f, WorkEventChoiceTextVerticalOffset);
+    }
+
+    private void SetWorkEventResultTextLayout()
+    {
+        RectTransform textRect = confirmDialogText.rectTransform;
+        CacheConfirmDialogTextLayout(textRect);
+        textRect.anchoredPosition = confirmDialogTextOriginalPosition
+            + new Vector2(0f, WorkEventResultTextVerticalOffset);
+        textRect.sizeDelta = new Vector2(
+            WorkEventResultTextWidth,
+            WorkEventResultTextHeight);
+    }
+
+    private void CacheConfirmDialogTextLayout(RectTransform textRect)
+    {
+        if (hasCachedConfirmDialogTextPosition)
+            return;
+
+        confirmDialogTextOriginalPosition = textRect.anchoredPosition;
+        confirmDialogTextOriginalSize = textRect.sizeDelta;
+        hasCachedConfirmDialogTextPosition = true;
+    }
+
+    private void RestoreConfirmDialogTextPosition()
+    {
+        if (!hasCachedConfirmDialogTextPosition || confirmDialogText == null)
+            return;
+
+        RectTransform textRect = confirmDialogText.rectTransform;
+        textRect.anchoredPosition = confirmDialogTextOriginalPosition;
+        textRect.sizeDelta = confirmDialogTextOriginalSize;
     }
 
     private void ConfigureWorkEventResultButton()
@@ -1760,6 +1808,7 @@ public class JobManager : MonoBehaviour
             _activeWorkEvent.workEvent.option2.text,
             showThirdChoice,
             _activeWorkEvent.workEvent.option3.text);
+        SetWorkEventChoiceTextPosition();
         confirmDialogText.text =
             $"{_activeWorkEvent.workEvent.title}\n\n{_activeWorkEvent.workEvent.description}";
         confirmDialogPanel.transform.localScale = Vector3.one * WorkEventDialogScale;
@@ -1892,6 +1941,7 @@ public class JobManager : MonoBehaviour
     {
         _confirmDialogMode = ConfirmDialogMode.WorkEventResult;
         ConfigureWorkEventResultButton();
+        SetWorkEventResultTextLayout();
 
         List<string> effectDescriptions = new List<string>();
         if (option.cashPercentage != 0)
