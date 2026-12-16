@@ -839,7 +839,8 @@ private IEnumerator UpdateOpponentPicAsync(DialogNode tmp, bool instant = false)
             else
                 bgSwaper?.PicChange(scenePic);
 
-            if (ending.IsRunning())
+            // 结局阅读层最终展示的是 CG（有 CG 时）而不是被 CG 盖住的场景背景。
+            if (ending.IsRunning() && !HasCG(tmp))
                 ending.SyncBackground(scenePic);
         }
 
@@ -950,10 +951,15 @@ private IEnumerator UpdateOpponentPicAsync(DialogNode tmp, bool instant = false)
         ApplyBackgroundSprite(nextDialog, nextScenePic);
     }
 
+    private static bool HasCG(DialogNode dialog)
+    {
+        return dialog.cg != "空" && dialog.cg != "转场" && !IsAutoTransitionCommand(dialog.cg) && dialog.cg != "";
+    }
+
     private IEnumerator UpdateCGAsync(DialogNode tmp, bool isFirstLine)
     {
         // CG: 只根据 cg 字段决定显示/隐藏
-        bool hasCG = tmp.cg != "空" && tmp.cg != "转场" && !IsAutoTransitionCommand(tmp.cg) && tmp.cg != "";
+        bool hasCG = HasCG(tmp);
         if (hasCG)
         {
             string cgPath = DialogCGResources.GetPath(tmp.cg);
@@ -1070,6 +1076,11 @@ private IEnumerator UpdateOpponentPicAsync(DialogNode tmp, bool instant = false)
         }
         else
             yield return StartCoroutine(UpdateBackgroundAsync(tmp, instantTransition: isFirstLine));
+
+        // ContentTracker 的“结局开始”发生在图片异步更新之前；图片处理完成后
+        // 再同步一次，让结局阅读层跟随当前真正显示的 CG/背景，而不是旧背景。
+        if (ending.IsRunning())
+            ending.SyncBackground(!isAutoTransition && HasCG(tmp) ? CG.sprite : Background.sprite);
         _picProcessCor = null;
     }
 
@@ -1102,7 +1113,12 @@ private IEnumerator UpdateOpponentPicAsync(DialogNode tmp, bool instant = false)
 
         DialogNode tmp = tree.ShowDialog();
         ResetAutoPlay();
-        if (tmp.type == DialogType.End && tmp.content == "") { return; }
+        if (tmp.type == DialogType.End && tmp.content == "")
+        {
+            // 无内容的 END 节点只是结束标记，不应再占用一次点击或停在画面上。
+            EndDialog();
+            return;
+        }
         _shakeEffect.ResetEffect();
         MarkLastLineAsRead();
         _lastShownDialogIndex = tmp.index;

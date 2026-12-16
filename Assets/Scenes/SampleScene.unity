@@ -5893,7 +5893,7 @@ MonoBehaviour:
   backgroundImage: {fileID: 403785716}
   canvasGroup: {fileID: 403785718}
   titleText: {fileID: 0}
-  titleFont: {fileID: 11400000, guid: 66ec8546b8e7e2e45bf82697e1310544, type: 2}
+  titleFont: {fileID: 11400000, guid: 72cb75254756cf443996dbd77f04b1f6, type: 2}
   descriptionText: {fileID: 0}
   fadeDuration: 0.5
 --- !u!1 &406335117

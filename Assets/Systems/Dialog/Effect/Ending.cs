@@ -41,7 +41,7 @@ public class Ending : MonoBehaviour, IEffect
     }
 
     /// <summary>
-    /// 结局阅读层使用独立的模糊背景 Image，需要与剧情背景保持同一张图。
+    /// 结局阅读层使用独立的模糊背景 Image，需要与当前真正显示的 CG/背景保持同一张图。
     /// </summary>
     public void SyncBackground(Sprite sprite)
     {
