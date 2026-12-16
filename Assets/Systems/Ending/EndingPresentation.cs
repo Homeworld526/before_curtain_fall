@@ -10,9 +10,11 @@ public sealed class EndingPresentation : MonoBehaviour
     [SerializeField] private Image backgroundImage;
     [SerializeField] private CanvasGroup canvasGroup;
     [SerializeField] private TextMeshProUGUI titleText;
+    [SerializeField] private TMP_FontAsset titleFont;
     [SerializeField] private float fadeDuration = 0.5f;
 
     private Coroutine _showRoutine;
+    private Sprite _runtimeMask;
 
     private void Awake()
     {
@@ -24,8 +26,11 @@ public sealed class EndingPresentation : MonoBehaviour
         canvasGroup = canvasGroup != null ? canvasGroup : GetComponent<CanvasGroup>();
         if (backgroundImage == null || canvasGroup == null)
             throw new System.InvalidOperationException("EndingPresentation 需要同一对象上的 Image 和 CanvasGroup 组件。");
+        if (titleFont == null)
+            throw new System.InvalidOperationException("EndingPresentation 缺少结局标题字体配置。");
 
         CreateTextIfNeeded();
+        titleText.font = titleFont;
         canvasGroup.alpha = 0f;
         canvasGroup.interactable = false;
         canvasGroup.blocksRaycasts = false;
@@ -36,7 +41,14 @@ public sealed class EndingPresentation : MonoBehaviour
         if (entry == null)
             throw new System.ArgumentNullException(nameof(entry));
 
-        backgroundImage.sprite = entry.mask;
+        if (_runtimeMask != null)
+            Destroy(_runtimeMask);
+
+        _runtimeMask = Sprite.Create(
+            entry.mask,
+            new Rect(0f, 0f, entry.mask.width, entry.mask.height),
+            new Vector2(0.5f, 0.5f));
+        backgroundImage.sprite = _runtimeMask;
         backgroundImage.color = Color.white;
         titleText.text = entry.title;
         titleText.gameObject.SetActive(false);
@@ -76,9 +88,9 @@ public sealed class EndingPresentation : MonoBehaviour
         {
             titleText = CreateText(
                 "EndingTitle",
-                new Vector2(0.5f, 1f),
-                new Vector2(0.5f, 1f),
-                new Vector2(0f, -170f),
+                new Vector2(0.5f, 0.5f),
+                new Vector2(0.5f, 0.5f),
+                Vector2.zero,
                 new Vector2(1500f, 120f),
                 52f,
                 FontStyles.Bold,
@@ -97,9 +109,6 @@ public sealed class EndingPresentation : MonoBehaviour
         FontStyles fontStyle,
         TextAlignmentOptions alignment)
     {
-        if (TMP_Settings.defaultFontAsset == null)
-            throw new System.InvalidOperationException("EndingPresentation 需要 TextMeshPro 默认字体。");
-
         var textObject = new GameObject(objectName, typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
         textObject.transform.SetParent(transform, false);
 
@@ -111,7 +120,7 @@ public sealed class EndingPresentation : MonoBehaviour
         rectTransform.sizeDelta = size;
 
         var text = textObject.GetComponent<TextMeshProUGUI>();
-        text.font = TMP_Settings.defaultFontAsset;
+        text.font = titleFont;
         text.fontSize = fontSize;
         text.fontStyle = fontStyle;
         text.alignment = alignment;
@@ -128,5 +137,8 @@ public sealed class EndingPresentation : MonoBehaviour
     {
         if (Instance == this)
             Instance = null;
+
+        if (_runtimeMask != null)
+            Destroy(_runtimeMask);
     }
 }

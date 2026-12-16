@@ -15,7 +15,7 @@ public sealed class EndingConfig : ScriptableObject
         public int storyDialogIndex = -1;
 
         [Tooltip("结局展示图。")]
-        public Sprite mask;
+        public Texture2D mask;
 
         public string title;
     }
@@ -110,7 +110,9 @@ public static class EndingService
         }
 
         GameObject dialog = RequireDialogObject();
+        ShowDialog showDialog = RequireShowDialog();
         dialogList.statData.SetInt(GetActiveStoryFlag(entry.id), 1);
+        showDialog.HideImmediate();
         dialog.SetActive(true);
         dialogList.InvokeDialog(entry.storyDialogIndex, 0);
         Debug.Log($"[Ending] 开始结局“{entry.id}”的前置剧情，索引 {entry.storyDialogIndex}。");
@@ -212,6 +214,14 @@ public static class EndingService
             throw new InvalidOperationException("结局前置剧情需要 DialogLocator 配置 Dialog 对象。");
 
         return DialogLocator.Instance.Dialog;
+    }
+
+    private static ShowDialog RequireShowDialog()
+    {
+        if (ShowDialog.Instance == null)
+            throw new InvalidOperationException("结局前置剧情需要场景中的 ShowDialog 组件来隐藏主界面。");
+
+        return ShowDialog.Instance;
     }
 
     private static EndingConfig GetConfig()

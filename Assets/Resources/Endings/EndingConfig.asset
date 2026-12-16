@@ -15,9 +15,13 @@ MonoBehaviour:
   entries:
   - id: BE-1
     storyDialogIndex: 13
-    mask: {fileID: 21300000, guid: f159aa1215c103b4eb22940d3f9ea673, type: 3}
-    title: 爆发
+    mask: {fileID: 2800000, guid: ca9d5b5aafa514b4bb293ba6b1210335, type: 3}
+    title: "-Bad Ending1:\u6124\u6012\u7684\u4EE3\u4EF7-"
   - id: ZeroBackboneEnding
     storyDialogIndex: 12
-    mask: {fileID: 21300000, guid: a000b9f7721314240af8eaf334462093, type: 3}
-    title: 骨气归零
+    mask: {fileID: 2800000, guid: b8f2f8ed8a5688047a9ecdeb13fb6760, type: 3}
+    title: "\u9AA8\u6C14\u5F52\u96F6"
+  - id: ZeroMoneyEnding
+    storyDialogIndex: -1
+    mask: {fileID: 2800000, guid: b8f2f8ed8a5688047a9ecdeb13fb6760, type: 3}
+    title: "\u91D1\u94B1\u5F52\u96F6"
