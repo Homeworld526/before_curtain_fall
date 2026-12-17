@@ -61,6 +61,20 @@ public class DialogList : SingleCase<DialogList>
     #endregion
     
     
+    public int FindDialogIndexByName(string name)
+    {
+        if (dialogs == null)
+            return -1;
+
+        for (int i = 0; i < dialogs.Count; i++)
+        {
+            if (dialogs[i] != null && string.Equals(dialogs[i].name, name, System.StringComparison.Ordinal))
+                return i;
+        }
+
+        return -1;
+    }
+
     public int GetDialogNum(string name)
     {
         for (int i = 0; i < dialogs.Count; i++)

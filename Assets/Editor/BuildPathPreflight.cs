@@ -20,7 +20,7 @@ public sealed class BuildPathPreflight : IPreprocessBuildWithReport
     private const string MainScenePath = "Assets/Scenes/SampleScene.unity";
     private const string DialogStatDataPath = "Assets/Systems/Dialog/DialogStatData.asset";
     private const string NormalJobsPath = "Assets/Resources/SchemaTable/Configs/NormalJobs.csv";
-    private const string ReturnHomeStoryConfigPath = "Assets/Resources/ReturnHomeStories/ReturnHomeStoryConfig.asset";
+    private const string ReturnHomeStoriesPath = "Assets/Resources/SchemaTable/Configs/ReturnHomeStories.csv";
     private const string EndingConfigPath = "Assets/Resources/Endings/EndingConfig.asset";
     private static readonly Regex GuidReference = new Regex(
         @"guid: ([0-9a-f]{32})",
@@ -219,19 +219,19 @@ public sealed class BuildPathPreflight : IPreprocessBuildWithReport
 
     private static void ValidateReturnHomeStoryConfiguration(List<string> errors)
     {
-        ReturnHomeStoryConfig returnHomeStoryConfig =
-            AssetDatabase.LoadAssetAtPath<ReturnHomeStoryConfig>(ReturnHomeStoryConfigPath);
-        if (returnHomeStoryConfig == null)
+        TextAsset returnHomeStoriesCsv = AssetDatabase.LoadAssetAtPath<TextAsset>(ReturnHomeStoriesPath);
+        if (returnHomeStoriesCsv == null)
         {
-            errors.Add($"回家自动剧情配置不存在或类型错误：{ReturnHomeStoryConfigPath}");
+            errors.Add($"回家自动剧情配置表不存在或类型错误：{ReturnHomeStoriesPath}");
             return;
         }
 
         try
         {
+            ReturnHomeStoryConfig returnHomeStoryConfig = ReturnHomeStoryConfig.FromCsv(returnHomeStoriesCsv);
             returnHomeStoryConfig.ValidateEntries();
         }
-        catch (InvalidOperationException exception)
+        catch (Exception exception) when (exception is InvalidDataException || exception is InvalidOperationException)
         {
             errors.Add($"回家自动剧情配置无效：{exception.Message}");
         }

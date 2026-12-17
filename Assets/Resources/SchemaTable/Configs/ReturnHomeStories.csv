@@ -1,0 +1,4 @@
+id,优先级,触发类型,触发索引,条件一类型,条件一数值,条件一比较类型,条件二类型,条件二数值,条件二比较类型,条件三类型,条件三数值,条件三比较类型,条件四类型,条件四数值,条件四比较类型,条件五类型,条件五数值,条件五比较类型
+NoMoneyEnding,1100,1,ZeroMoneyEnding,Money,0,2,,,,,,,,,,,,
+ZeroBackboneEnding,1000,1,ZeroBackboneEnding,Backbone,0,2,,,,,,,,,,,,
+testStory,1000,2,测试触发剧情,Week,2,1,,,,,,,,,,,,

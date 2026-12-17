@@ -99,6 +99,7 @@ public class CompleteSaveData
     public string Pic;
     public List<UnlockedKeywordData> UnlockedKeywords = new List<UnlockedKeywordData>();
     public List<string> CompletedStoryIds = new List<string>();
+    public List<string> TriggeredReturnHomeStoryIds = new List<string>(); // 已触发的回家自动剧情规则 id
     public long CurrentMoney;
     public long TotalDebt;
     public List<CharData> Affections = new List<CharData>();
@@ -903,6 +904,9 @@ public class SaveSystem : SingleCase<SaveSystem>
         // 收集红点剧情状态
         CollectStoryDotData();
 
+        // 收集已触发的回家自动剧情规则 id
+        CollectReturnHomeStoryData();
+
         // 收集金钱数据
         CollectMoneyData();
 
@@ -1044,6 +1048,9 @@ public class SaveSystem : SingleCase<SaveSystem>
         // 应用对话数值数据
         ApplyDialogStatsData();
 
+        // 应用已触发的回家自动剧情规则 id（需在 DialogStats 恢复后做旧存档标记迁移）
+        ApplyReturnHomeStoryData();
+
         // 恢复教学引导完成状态
         ApplyTutorialData();
 
@@ -1148,6 +1155,18 @@ public class SaveSystem : SingleCase<SaveSystem>
         if (currentSaveData.CompletedStoryIds != null)
             StoryDotManager.LoadCompletedStoryIdsStatic(currentSaveData.CompletedStoryIds);
         Debug.Log($"[SaveSystem] 应用了 {currentSaveData.CompletedStoryIds?.Count ?? 0} 个剧情完成状态");
+    }
+
+    private void CollectReturnHomeStoryData()
+    {
+        currentSaveData.TriggeredReturnHomeStoryIds = ReturnHomeStoryService.GetTriggeredRuleIds();
+        Debug.Log($"[SaveSystem] 收集了 {currentSaveData.TriggeredReturnHomeStoryIds.Count} 个回家自动剧情触发记录");
+    }
+
+    private void ApplyReturnHomeStoryData()
+    {
+        ReturnHomeStoryService.LoadTriggeredRuleIds(currentSaveData.TriggeredReturnHomeStoryIds);
+        Debug.Log($"[SaveSystem] 应用了 {ReturnHomeStoryService.GetTriggeredRuleIds().Count} 个回家自动剧情触发记录");
     }
 
     private void CollectMoneyData()

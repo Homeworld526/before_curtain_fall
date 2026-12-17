@@ -1,5 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
 using UnityEngine;
 
 [Flags]
@@ -11,230 +14,442 @@ public enum ReturnHomeTriggerSource
     All = WeeklySettlementClosed | DialogEnded,
 }
 
-[CreateAssetMenu(fileName = "ReturnHomeStoryConfig", menuName = "Story/Return Home Story Config")]
-public sealed class ReturnHomeStoryConfig : ScriptableObject
+public enum ReturnHomeTriggerType
 {
+    Ending = 1,
+    Story = 2,
+}
+
+public enum ReturnHomeConditionType
+{
+    Money = 0,
+    Backbone = 1,
+    XiaLunAffection = 2,
+    ZhangHaixinAffection = 3,
+    ChenYushuAffection = 4,
+    Week = 5,
+}
+
+public enum ReturnHomeConditionComparison
+{
+    GreaterThanOrEqual = 1,
+    LessThanOrEqual = 2,
+}
+
+/// <summary>
+/// 回家时检测的规则表，与打工事件一样从 Resources/SchemaTable/Configs 下的 CSV 加载。
+/// 每行最多五组条件；空白组忽略，已填写的组全部满足才触发。
+/// </summary>
+public sealed class ReturnHomeStoryConfig
+{
+    public const int ColumnCount = 19;
+    public const int ConditionGroupCount = 5;
+    private const int FirstConditionColumn = 4;
+    private const int ConditionColumnCount = 3;
+
+    private static readonly UTF8Encoding StrictUtf8 = new UTF8Encoding(false, true);
+    private static readonly Encoding Gb18030 = Encoding.GetEncoding(936);
+
+    [Serializable]
+    public sealed class Condition
+    {
+        public ReturnHomeConditionType type;
+        public long value;
+        public ReturnHomeConditionComparison comparison;
+
+        public bool IsEligible(string ruleId, int groupIndex)
+        {
+            long currentValue;
+            switch (type)
+            {
+                case ReturnHomeConditionType.Week:
+                    if (JobManager.Instance == null)
+                    {
+                        throw new InvalidOperationException(
+                            $"回家自动剧情“{ruleId}”的条件{groupIndex}（周数）需要活动的 JobManager 实例。");
+                    }
+
+                    currentValue = JobManager.Instance.currentWeek;
+                    break;
+                default:
+                    currentValue = ((GameResourceType)(int)type).GetCurrentValue();
+                    break;
+            }
+
+            switch (comparison)
+            {
+                case ReturnHomeConditionComparison.GreaterThanOrEqual:
+                    return currentValue >= value;
+                case ReturnHomeConditionComparison.LessThanOrEqual:
+                    return currentValue <= value;
+                default:
+                    throw new InvalidOperationException(
+                        $"回家自动剧情“{ruleId}”的条件{groupIndex}比较类型无效：{(int)comparison}。");
+            }
+        }
+    }
+
     [Serializable]
     public sealed class Entry
     {
-        [Serializable]
-        public sealed class ResourceCondition
-        {
-            [Tooltip("要检测的游戏内资源数值。")]
-            public GameResourceType resourceType;
-
-            public bool requireMinimum;
-            public long minimum;
-            public bool requireMaximum;
-            public long maximum;
-
-            public bool IsEligible()
-            {
-                long currentValue = resourceType.GetCurrentValue();
-                if (requireMinimum && currentValue < minimum)
-                    return false;
-                if (requireMaximum && currentValue > maximum)
-                    return false;
-
-                return true;
-            }
-        }
-
-        [Tooltip("用于日志和配置校验的唯一标识。")]
         public string id;
-
-        public bool enabled = true;
-
-        [Tooltip("数值越大优先级越高；相同优先级按当前列表顺序。")]
         public int priority;
+        public ReturnHomeTriggerType triggerType;
+        public string triggerIndex;
+        public List<Condition> conditions = new List<Condition>();
 
-        [Tooltip("可触发检测的回家入口。")]
-        public ReturnHomeTriggerSource triggerSources = ReturnHomeTriggerSource.All;
-
-        [Tooltip("要启动的结局配置 ID。前置剧情表和结局 CG 均由结局配置管理。")]
-        public string endingId;
-
-        [Tooltip("启用后，同一存档只会触发一次。")]
-        public bool triggerOnce = true;
-
-        [Tooltip("一次性触发标记，保存在 DialogStatDataSO 中。")]
-        public string triggeredFlag;
-
-        public bool requireMinimumWeek;
-        [Min(1)] public int minimumWeek = 1;
-        public bool requireMaximumWeek;
-        [Min(1)] public int maximumWeek = 1;
-
-        [Tooltip("月份和日期同时为 0 表示不限制日期。")]
-        [Range(0, 12)] public int requiredMonth;
-        [Range(0, 31)] public int requiredDay;
-
-        [Tooltip("所有已启用的资源条件都必须满足。")]
-        public List<ResourceCondition> resourceConditions = new List<ResourceCondition>();
-
-        public bool Supports(ReturnHomeTriggerSource source)
+        public bool IsEligible()
         {
-            return (triggerSources & source) != 0;
-        }
-
-        public bool IsEligible(DialogStatDataSO statData)
-        {
-            if (triggerOnce && statData.GetInt(triggeredFlag, 0) != 0)
-                return false;
-
-            JobManager jobManager = RequireJobManagerIfNeeded();
-            if (requireMinimumWeek && jobManager.currentWeek < minimumWeek)
-                return false;
-            if (requireMaximumWeek && jobManager.currentWeek > maximumWeek)
-                return false;
-
-            if (requiredMonth != 0)
+            for (int i = 0; i < conditions.Count; i++)
             {
-                DateTime currentDate = jobManager.CurrentGameDate;
-                if (currentDate.Month != requiredMonth || currentDate.Day != requiredDay)
-                    return false;
-            }
-
-            foreach (ResourceCondition condition in resourceConditions)
-            {
-                if (!condition.IsEligible())
+                if (!conditions[i].IsEligible(id, i + 1))
                     return false;
             }
 
             return true;
         }
-
-        private JobManager RequireJobManagerIfNeeded()
-        {
-            bool needsJobManager = requireMinimumWeek || requireMaximumWeek ||
-                requiredMonth != 0 || HasResourceCondition(GameResourceType.Money);
-            if (!needsJobManager)
-                return null;
-
-            if (JobManager.Instance == null)
-                throw new InvalidOperationException($"回家自动剧情“{id}”的周数、日期或现金条件需要活动的 JobManager 实例。");
-
-            return JobManager.Instance;
-        }
-
-        private bool HasResourceCondition(GameResourceType resourceType)
-        {
-            foreach (ResourceCondition condition in resourceConditions)
-            {
-                if (condition.resourceType == resourceType)
-                    return true;
-            }
-
-            return false;
-        }
     }
 
     public List<Entry> entries = new List<Entry>();
+    public string sourceName;
+
+    public static ReturnHomeStoryConfig FromCsv(TextAsset csv)
+    {
+        if (csv == null)
+            throw new ArgumentNullException(nameof(csv));
+
+        return ParseCsv(DecodeCsvText(csv), csv.name);
+    }
+
+    public static ReturnHomeStoryConfig ParseCsv(string csvText, string sourceName)
+    {
+        var config = new ReturnHomeStoryConfig { sourceName = sourceName };
+        List<string[]> rows = ParseCsvRows(csvText, sourceName);
+        if (rows.Count == 0 || IsBlankCsvRow(rows[0]))
+            throw new InvalidDataException($"[ReturnHomeStory] {sourceName} 缺少表头。");
+        if (rows[0].Length != ColumnCount)
+        {
+            throw new InvalidDataException(
+                $"[ReturnHomeStory] {sourceName} 表头列数错误，需要 {ColumnCount} 列，实际为 {rows[0].Length} 列。");
+        }
+
+        for (int i = 1; i < rows.Count; i++)
+        {
+            string[] columns = rows[i];
+            if (IsBlankCsvRow(columns))
+                continue;
+
+            int rowNumber = i + 1;
+            if (columns.Length != ColumnCount)
+            {
+                throw new InvalidDataException(
+                    $"[ReturnHomeStory] {sourceName} 第 {rowNumber} 行列数错误，需要 {ColumnCount} 列，实际为 {columns.Length} 列。");
+            }
+
+            var entry = new Entry
+            {
+                id = columns[0].Trim(),
+                priority = ParsePriority(columns[1], sourceName, rowNumber),
+                triggerType = ParseTriggerType(columns[2], sourceName, rowNumber),
+                triggerIndex = columns[3].Trim(),
+            };
+
+            if (string.IsNullOrEmpty(entry.id))
+                throw new InvalidDataException($"[ReturnHomeStory] {sourceName} 第 {rowNumber} 行缺少 id。");
+            if (string.IsNullOrEmpty(entry.triggerIndex))
+                throw new InvalidDataException($"[ReturnHomeStory] {sourceName} 第 {rowNumber} 行缺少触发索引。");
+
+            for (int groupIndex = 0; groupIndex < ConditionGroupCount; groupIndex++)
+            {
+                int start = FirstConditionColumn + groupIndex * ConditionColumnCount;
+                string typeText = columns[start].Trim();
+                string valueText = columns[start + 1].Trim();
+                string comparisonText = columns[start + 2].Trim();
+                bool allEmpty = typeText.Length == 0 && valueText.Length == 0 && comparisonText.Length == 0;
+                if (allEmpty)
+                    continue;
+                if (typeText.Length == 0 || valueText.Length == 0 || comparisonText.Length == 0)
+                {
+                    throw new InvalidDataException(
+                        $"[ReturnHomeStory] {sourceName} 第 {rowNumber} 行条件{groupIndex + 1}的类型、数值、比较类型必须同时填写。");
+                }
+
+                entry.conditions.Add(new Condition
+                {
+                    type = ParseConditionType(typeText, sourceName, rowNumber, groupIndex + 1),
+                    value = ParseConditionValue(valueText, sourceName, rowNumber, groupIndex + 1),
+                    comparison = ParseComparison(comparisonText, sourceName, rowNumber, groupIndex + 1),
+                });
+            }
+
+            config.entries.Add(entry);
+        }
+
+        return config;
+    }
 
     public void ValidateEntries()
     {
+        string label = string.IsNullOrEmpty(sourceName) ? "ReturnHomeStories" : sourceName;
         if (entries == null)
-            throw new InvalidOperationException($"回家自动剧情配置 {name} 的 entries 不能为空。");
+            throw new InvalidOperationException($"回家自动剧情配置 {label} 的 entries 不能为空。");
 
         var ids = new HashSet<string>(StringComparer.Ordinal);
-        var triggeredFlags = new HashSet<string>(StringComparer.Ordinal);
-        for (int index = 0; index < entries.Count; index++)
+        for (int i = 0; i < entries.Count; i++)
         {
-            Entry entry = entries[index];
+            Entry entry = entries[i];
             if (entry == null)
-                throw new InvalidOperationException($"回家自动剧情配置 {name} 的第 {index + 1} 条规则为空。");
+                throw new InvalidOperationException($"回家自动剧情配置 {label} 的第 {i + 1} 条规则为空。");
             if (string.IsNullOrWhiteSpace(entry.id))
-                throw new InvalidOperationException($"回家自动剧情配置 {name} 的第 {index + 1} 条规则缺少 id。");
+                throw new InvalidOperationException($"回家自动剧情配置 {label} 的第 {i + 1} 条规则缺少 id。");
             if (!ids.Add(entry.id))
-                throw new InvalidOperationException($"回家自动剧情配置 {name} 包含重复 id：{entry.id}。");
-            if (entry.triggerSources == ReturnHomeTriggerSource.None)
-                throw new InvalidOperationException($"回家自动剧情“{entry.id}”未选择任何触发入口。");
-            if (string.IsNullOrWhiteSpace(entry.endingId))
-                throw new InvalidOperationException($"回家自动剧情“{entry.id}”未配置结局 ID。");
-            if (!EndingService.Contains(entry.endingId))
+                throw new InvalidOperationException($"回家自动剧情配置 {label} 包含重复 id：{entry.id}。");
+            if (!Enum.IsDefined(typeof(ReturnHomeTriggerType), entry.triggerType))
             {
                 throw new InvalidOperationException(
-                    $"回家自动剧情“{entry.id}”引用了不存在的结局 ID：{entry.endingId}。");
+                    $"回家自动剧情“{entry.id}”的触发类型无效：{(int)entry.triggerType}，可选值为 1（触发结局）或 2（触发剧情）。");
             }
-            if (entry.triggerOnce)
+            if (string.IsNullOrWhiteSpace(entry.triggerIndex))
+                throw new InvalidOperationException($"回家自动剧情“{entry.id}”缺少触发索引。");
+            if (entry.triggerType == ReturnHomeTriggerType.Ending && !EndingService.Contains(entry.triggerIndex))
             {
-                if (string.IsNullOrWhiteSpace(entry.triggeredFlag))
-                    throw new InvalidOperationException($"一次性回家自动剧情“{entry.id}”缺少触发标记。");
-                if (!triggeredFlags.Add(entry.triggeredFlag))
-                    throw new InvalidOperationException($"回家自动剧情配置 {name} 重复使用触发标记：{entry.triggeredFlag}。");
+                throw new InvalidOperationException(
+                    $"回家自动剧情“{entry.id}”引用了不存在的结局 ID：{entry.triggerIndex}。");
             }
+            if (entry.conditions == null)
+                throw new InvalidOperationException($"回家自动剧情“{entry.id}”的条件列表不能为空。");
+            if (entry.conditions.Count > ConditionGroupCount)
+                throw new InvalidOperationException($"回家自动剧情“{entry.id}”的条件超过 {ConditionGroupCount} 组。");
 
-            ValidateRange(entry.id, "周数", entry.requireMinimumWeek, entry.minimumWeek,
-                entry.requireMaximumWeek, entry.maximumWeek);
-            ValidateResourceConditions(entry);
-
-            bool hasMonth = entry.requiredMonth != 0;
-            bool hasDay = entry.requiredDay != 0;
-            if (hasMonth != hasDay)
-                throw new InvalidOperationException($"回家自动剧情“{entry.id}”的日期必须同时填写月份和日期，或同时留空。");
-            if (hasMonth)
+            for (int groupIndex = 0; groupIndex < entry.conditions.Count; groupIndex++)
             {
-                try
-                {
-                    new DateTime(2024, entry.requiredMonth, entry.requiredDay);
-                }
-                catch (ArgumentOutOfRangeException)
+                Condition condition = entry.conditions[groupIndex];
+                if (condition == null)
+                    throw new InvalidOperationException($"回家自动剧情“{entry.id}”的第 {groupIndex + 1} 组条件为空。");
+                if (!Enum.IsDefined(typeof(ReturnHomeConditionType), condition.type))
                 {
                     throw new InvalidOperationException(
-                        $"回家自动剧情“{entry.id}”的日期无效：{entry.requiredMonth} 月 {entry.requiredDay} 日。");
+                        $"回家自动剧情“{entry.id}”的条件{groupIndex + 1}类型无效：{(int)condition.type}。");
+                }
+                if (!Enum.IsDefined(typeof(ReturnHomeConditionComparison), condition.comparison))
+                {
+                    throw new InvalidOperationException(
+                        $"回家自动剧情“{entry.id}”的条件{groupIndex + 1}比较类型无效：{(int)condition.comparison}。");
                 }
             }
-
         }
     }
 
-    private static void ValidateResourceConditions(Entry entry)
+    private static int ParsePriority(string text, string sourceName, int rowNumber)
     {
-        if (entry.resourceConditions == null)
+        if (!int.TryParse(text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int priority))
+            throw new InvalidDataException($"[ReturnHomeStory] {sourceName} 第 {rowNumber} 行优先级“{text}”不是有效整数。");
+        return priority;
+    }
+
+    private static ReturnHomeTriggerType ParseTriggerType(string text, string sourceName, int rowNumber)
+    {
+        if (!int.TryParse(text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int value)
+            || (value != (int)ReturnHomeTriggerType.Ending && value != (int)ReturnHomeTriggerType.Story))
         {
-            throw new InvalidOperationException($"回家自动剧情“{entry.id}”的资源条件列表不能为空。");
+            throw new InvalidDataException(
+                $"[ReturnHomeStory] {sourceName} 第 {rowNumber} 行触发类型“{text}”无效，只能为 1（触发结局）或 2（触发剧情）。");
         }
 
-        var resourceTypes = new HashSet<GameResourceType>();
-        foreach (Entry.ResourceCondition condition in entry.resourceConditions)
-        {
-            if (condition == null)
-                throw new InvalidOperationException($"回家自动剧情“{entry.id}”包含空的资源条件。");
-            if (!Enum.IsDefined(typeof(GameResourceType), condition.resourceType))
-            {
-                throw new InvalidOperationException(
-                    $"回家自动剧情“{entry.id}”包含未定义的资源类型：{(int)condition.resourceType}。");
-            }
-            if (!resourceTypes.Add(condition.resourceType))
-            {
-                throw new InvalidOperationException(
-                    $"回家自动剧情“{entry.id}”重复配置了资源条件：{condition.resourceType}。");
-            }
-            if (!condition.requireMinimum && !condition.requireMaximum)
-            {
-                throw new InvalidOperationException(
-                    $"回家自动剧情“{entry.id}”的资源条件 {condition.resourceType} 未启用最低值或最高值。");
-            }
+        return (ReturnHomeTriggerType)value;
+    }
 
-            ValidateRange(entry.id, condition.resourceType.ToString(), condition.requireMinimum, condition.minimum,
-                condition.requireMaximum, condition.maximum);
+    private static ReturnHomeConditionType ParseConditionType(string text, string sourceName, int rowNumber, int groupIndex)
+    {
+        string value = text.Trim();
+        if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int numeric))
+        {
+            var numericType = (ReturnHomeConditionType)numeric;
+            if (Enum.IsDefined(typeof(ReturnHomeConditionType), numericType))
+                return numericType;
+        }
+        else if (Enum.TryParse(value, true, out ReturnHomeConditionType namedType)
+            && Enum.IsDefined(typeof(ReturnHomeConditionType), namedType))
+        {
+            return namedType;
+        }
+
+        throw new InvalidDataException(
+            $"[ReturnHomeStory] {sourceName} 第 {rowNumber} 行条件{groupIndex}类型“{text}”无效；可用 0-5 或 Money、Backbone、XiaLunAffection、ZhangHaixinAffection、ChenYushuAffection、Week。");
+    }
+
+    private static long ParseConditionValue(string text, string sourceName, int rowNumber, int groupIndex)
+    {
+        if (!long.TryParse(text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out long value))
+            throw new InvalidDataException($"[ReturnHomeStory] {sourceName} 第 {rowNumber} 行条件{groupIndex}数值“{text}”不是有效整数。");
+        return value;
+    }
+
+    private static ReturnHomeConditionComparison ParseComparison(string text, string sourceName, int rowNumber, int groupIndex)
+    {
+        if (!int.TryParse(text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int value)
+            || (value != (int)ReturnHomeConditionComparison.GreaterThanOrEqual
+                && value != (int)ReturnHomeConditionComparison.LessThanOrEqual))
+        {
+            throw new InvalidDataException(
+                $"[ReturnHomeStory] {sourceName} 第 {rowNumber} 行条件{groupIndex}比较类型“{text}”无效，只能为 1（大于等于）或 2（小于等于）。");
+        }
+
+        return (ReturnHomeConditionComparison)value;
+    }
+
+    private static string DecodeCsvText(TextAsset text)
+    {
+        try
+        {
+            return StrictUtf8.GetString(text.bytes);
+        }
+        catch (DecoderFallbackException)
+        {
+            return Gb18030.GetString(text.bytes);
         }
     }
 
-    private static void ValidateRange<T>(string id, string label, bool hasMinimum, T minimum,
-        bool hasMaximum, T maximum) where T : IComparable<T>
+    private static List<string[]> ParseCsvRows(string csvText, string sourceName)
     {
-        if (hasMinimum && hasMaximum && minimum.CompareTo(maximum) > 0)
-            throw new InvalidOperationException($"回家自动剧情“{id}”的{label}范围无效：最低值不能大于最高值。");
+        var rows = new List<string[]>();
+        var row = new List<string>();
+        var field = new StringBuilder();
+        bool inQuotes = false;
+        bool quotedFieldClosed = false;
+
+        for (int i = 0; i < csvText.Length; i++)
+        {
+            char current = csvText[i];
+            if (inQuotes)
+            {
+                if (current == '"')
+                {
+                    if (i + 1 < csvText.Length && csvText[i + 1] == '"')
+                    {
+                        field.Append('"');
+                        i++;
+                    }
+                    else
+                    {
+                        inQuotes = false;
+                        quotedFieldClosed = true;
+                    }
+                }
+                else if (current == '\r')
+                {
+                    if (i + 1 < csvText.Length && csvText[i + 1] == '\n')
+                        i++;
+                    field.Append('\n');
+                }
+                else
+                {
+                    field.Append(current);
+                }
+
+                continue;
+            }
+
+            if (quotedFieldClosed && current != ',' && current != '\r' && current != '\n')
+            {
+                throw new InvalidDataException(
+                    $"[ReturnHomeStory] {sourceName} 第 {rows.Count + 1} 行的引号字段结束后包含非法字符“{current}”。");
+            }
+
+            if (current == '"')
+            {
+                if (field.Length > 0 || quotedFieldClosed)
+                {
+                    throw new InvalidDataException(
+                        $"[ReturnHomeStory] {sourceName} 第 {rows.Count + 1} 行包含位置非法的双引号。");
+                }
+
+                inQuotes = true;
+            }
+            else if (current == ',')
+            {
+                row.Add(field.ToString());
+                field.Clear();
+                quotedFieldClosed = false;
+            }
+            else if (current == '\r' || current == '\n')
+            {
+                if (current == '\r' && i + 1 < csvText.Length && csvText[i + 1] == '\n')
+                    i++;
+
+                row.Add(field.ToString());
+                rows.Add(row.ToArray());
+                row.Clear();
+                field.Clear();
+                quotedFieldClosed = false;
+            }
+            else
+            {
+                field.Append(current);
+            }
+        }
+
+        if (inQuotes)
+        {
+            throw new InvalidDataException(
+                $"[ReturnHomeStory] {sourceName} 第 {rows.Count + 1} 行存在未闭合的双引号字段。");
+        }
+
+        if (row.Count > 0 || field.Length > 0 || quotedFieldClosed)
+        {
+            row.Add(field.ToString());
+            rows.Add(row.ToArray());
+        }
+
+        return rows;
+    }
+
+    private static bool IsBlankCsvRow(string[] row)
+    {
+        return row.Length == 0 || (row.Length == 1 && string.IsNullOrWhiteSpace(row[0]));
     }
 }
 
 public static class ReturnHomeStoryService
 {
-    private const string ResourcePath = "ReturnHomeStories/ReturnHomeStoryConfig";
+    private const string ResourcePath = "SchemaTable/Configs/ReturnHomeStories";
+    private const string LegacyTriggeredFlagPrefix = "ReturnHomeStory.";
+    private const string LegacyTriggeredFlagSuffix = ".Triggered";
     private static ReturnHomeStoryConfig _config;
+    private static readonly HashSet<string> TriggeredRuleIds = new HashSet<string>(StringComparer.Ordinal);
     private static bool _automaticStoryActive;
     private static string _activeStoryId;
+
+    /// <summary>供存档保存的全部已触发规则 id。</summary>
+    public static List<string> GetTriggeredRuleIds()
+    {
+        return new List<string>(TriggeredRuleIds);
+    }
+
+    /// <summary>
+    /// 读档时恢复已触发规则 id。旧存档没有该记录时，兼容迁移旧的
+    /// DialogStats 一次性标记。
+    /// </summary>
+    public static void LoadTriggeredRuleIds(List<string> savedIds)
+    {
+        TriggeredRuleIds.Clear();
+        if (savedIds != null)
+        {
+            foreach (string id in savedIds)
+            {
+                if (!string.IsNullOrWhiteSpace(id))
+                    TriggeredRuleIds.Add(id);
+            }
+        }
+
+        DialogList dialogList = RequireDialogList();
+        ReturnHomeStoryConfig config = GetConfig();
+        foreach (ReturnHomeStoryConfig.Entry entry in config.entries)
+        {
+            if (dialogList.statData.GetInt(GetLegacyTriggeredFlag(entry.id), 0) != 0)
+                TriggeredRuleIds.Add(entry.id);
+        }
+    }
 
     public static void ResetForNewGame(DialogStatDataSO statData)
     {
@@ -242,12 +457,9 @@ public static class ReturnHomeStoryService
             throw new ArgumentNullException(nameof(statData));
 
         ReturnHomeStoryConfig config = GetConfig();
-        config.ValidateEntries();
+        TriggeredRuleIds.Clear();
         foreach (ReturnHomeStoryConfig.Entry entry in config.entries)
-        {
-            if (entry.triggerOnce)
-                statData.SetInt(entry.triggeredFlag, 0);
-        }
+            statData.SetInt(GetLegacyTriggeredFlag(entry.id), 0);
 
         EndingService.ResetForNewGame(statData);
 
@@ -278,34 +490,59 @@ public static class ReturnHomeStoryService
             return false;
 
         ReturnHomeStoryConfig config = GetConfig();
-        config.ValidateEntries();
         DialogList dialogList = RequireDialogList();
-        ReturnHomeStoryConfig.Entry selected = SelectEntry(config, dialogList.statData, source);
+        ReturnHomeStoryConfig.Entry selected = SelectEntry(config);
         if (selected == null)
             return false;
 
-        if (selected.triggerOnce)
-            dialogList.statData.SetInt(selected.triggeredFlag, 1);
+        switch (selected.triggerType)
+        {
+            case ReturnHomeTriggerType.Ending:
+                TriggeredRuleIds.Add(selected.id);
+                _automaticStoryActive = true;
+                _activeStoryId = selected.id;
+                if (!EndingService.TryStart(selected.triggerIndex))
+                {
+                    throw new InvalidOperationException(
+                        $"回家自动剧情“{selected.id}”引用了不存在的结局 ID：{selected.triggerIndex}。");
+                }
 
-        _automaticStoryActive = true;
-        _activeStoryId = selected.id;
-        if (!EndingService.TryStart(selected.endingId))
-            throw new InvalidOperationException($"回家自动剧情“{selected.id}”引用了不存在的结局 ID：{selected.endingId}。");
+                if (!EndingService.IsAwaitingStoryCompletion)
+                    CompleteAutomaticStory();
 
-        if (!EndingService.IsAwaitingStoryCompletion)
-            CompleteAutomaticStory();
+                Debug.Log($"[ReturnHomeStory] {source} 触发结局“{selected.triggerIndex}”（规则 {selected.id}）。");
+                return true;
+            case ReturnHomeTriggerType.Story:
+                int dialogIndex = dialogList.FindDialogIndexByName(selected.triggerIndex);
+                if (dialogIndex < 0)
+                {
+                    throw new InvalidOperationException(
+                        $"回家自动剧情“{selected.id}”引用的剧情表“{selected.triggerIndex}”没有注册到 DialogList.dialogs。");
+                }
 
-        Debug.Log($"[ReturnHomeStory] {source} 触发结局“{selected.endingId}”。");
-        return true;
+                GameObject dialog = RequireDialogObject();
+                ShowDialog showDialog = RequireShowDialog();
+                TriggeredRuleIds.Add(selected.id);
+                _automaticStoryActive = true;
+                _activeStoryId = selected.id;
+                showDialog.HideImmediate();
+                dialog.SetActive(true);
+                dialogList.InvokeDialog(dialogIndex, 0);
+                Debug.Log(
+                    $"[ReturnHomeStory] {source} 触发剧情“{selected.triggerIndex}”（规则 {selected.id}，DialogList 索引 {dialogIndex}）。");
+                return true;
+            default:
+                throw new InvalidOperationException(
+                    $"回家自动剧情“{selected.id}”的触发类型无效：{(int)selected.triggerType}。");
+        }
     }
 
-    private static ReturnHomeStoryConfig.Entry SelectEntry(ReturnHomeStoryConfig config, DialogStatDataSO statData,
-        ReturnHomeTriggerSource source)
+    private static ReturnHomeStoryConfig.Entry SelectEntry(ReturnHomeStoryConfig config)
     {
         ReturnHomeStoryConfig.Entry selected = null;
         foreach (ReturnHomeStoryConfig.Entry entry in config.entries)
         {
-            if (!entry.enabled || !entry.Supports(source) || !entry.IsEligible(statData))
+            if (TriggeredRuleIds.Contains(entry.id) || !entry.IsEligible())
                 continue;
 
             if (selected == null || entry.priority > selected.priority)
@@ -327,18 +564,41 @@ public static class ReturnHomeStoryService
         return DialogList.Instance;
     }
 
+    private static GameObject RequireDialogObject()
+    {
+        if (DialogLocator.Instance == null || DialogLocator.Instance.Dialog == null)
+            throw new InvalidOperationException("回家自动剧情需要 DialogLocator 配置 Dialog 对象。");
+
+        return DialogLocator.Instance.Dialog;
+    }
+
+    private static ShowDialog RequireShowDialog()
+    {
+        if (ShowDialog.Instance == null)
+            throw new InvalidOperationException("回家自动剧情需要场景中的 ShowDialog 组件来隐藏主界面。");
+
+        return ShowDialog.Instance;
+    }
+
+    private static string GetLegacyTriggeredFlag(string ruleId)
+    {
+        return LegacyTriggeredFlagPrefix + ruleId + LegacyTriggeredFlagSuffix;
+    }
+
     private static ReturnHomeStoryConfig GetConfig()
     {
         if (_config != null)
             return _config;
 
-        _config = Resources.Load<ReturnHomeStoryConfig>(ResourcePath);
-        if (_config == null)
+        TextAsset csv = Resources.Load<TextAsset>(ResourcePath);
+        if (csv == null)
         {
             throw new InvalidOperationException(
-                $"缺少回家自动剧情配置 Resources/{ResourcePath}.asset。请恢复或创建该配置资产。");
+                $"缺少回家自动剧情配置表 Resources/{ResourcePath}.csv。请恢复或创建该配置表。");
         }
 
+        _config = ReturnHomeStoryConfig.FromCsv(csv);
+        _config.ValidateEntries();
         return _config;
     }
 }
