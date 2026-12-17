@@ -1533,8 +1533,6 @@ public class JobManager : MonoBehaviour
             }
         }
 
-        SelectWeeklyCgs();
-
         HashSet<int> processedInstanceIds = new HashSet<int>();
         
         foreach (var job in actjobs)
@@ -1627,6 +1625,7 @@ public class JobManager : MonoBehaviour
         }
 
         QueueWeeklyWorkEvents(weeklyJobRewardTotals);
+        SelectWeeklyCgs();
 
         if (!string.IsNullOrEmpty(workBgmPath))
         {
@@ -1651,9 +1650,14 @@ public class JobManager : MonoBehaviour
 
     private static string GetWeeklyJobTypeKey(JobData job)
     {
-        return job.ischar
-            ? $"角色:{job.npcName}:{job.name}"
-            : $"普通:{job.name}";
+        return GetWeeklyJobTypeKey(job.ischar, job.name, job.npcName);
+    }
+
+    private static string GetWeeklyJobTypeKey(bool isCharacterJob, string jobName, string npcName)
+    {
+        return isCharacterJob
+            ? $"角色:{npcName}:{jobName}"
+            : $"普通:{jobName}";
     }
 
     private void QueueWeeklyWorkEvents(Dictionary<string, int> weeklyJobRewardTotals)
@@ -2062,9 +2066,7 @@ public class JobManager : MonoBehaviour
                 continue;
             }
 
-            string jobTypeKey = job.ischar
-                ? $"角色:{job.npcName}"
-                : $"普通:{job.name}";
+            string jobTypeKey = GetWeeklyJobTypeKey(job);
             if (!candidatesByJobType.TryGetValue(jobTypeKey, out List<CGInfo> candidates))
             {
                 candidates = new List<CGInfo>();
@@ -2084,23 +2086,46 @@ public class JobManager : MonoBehaviour
             });
         }
 
-        List<CGInfo> distinctCandidates = new List<CGInfo>();
-        List<CGInfo> duplicateCandidates = new List<CGInfo>();
-        foreach (List<CGInfo> candidates in candidatesByJobType.Values)
+        // 打工事件在本周 CG 播完后才逐条显示，但触发类型已在 QueueWeeklyWorkEvents 中确定。
+        HashSet<string> eventJobTypeKeys = new HashSet<string>(System.StringComparer.Ordinal);
+        foreach (PendingWorkEvent pendingWorkEvent in _pendingWorkEvents)
         {
-            int distinctIndex = UnityEngine.Random.Range(0, candidates.Count);
-            distinctCandidates.Add(candidates[distinctIndex]);
+            eventJobTypeKeys.Add(GetWeeklyJobTypeKey(
+                pendingWorkEvent.isCharacterWorkEvent,
+                pendingWorkEvent.jobName,
+                pendingWorkEvent.npcName));
+        }
+
+        int prioritizedTypeCount = 0;
+        List<CGInfo> otherTypeRepresentatives = new List<CGInfo>();
+        List<CGInfo> duplicateCandidates = new List<CGInfo>();
+        foreach (KeyValuePair<string, List<CGInfo>> group in candidatesByJobType)
+        {
+            List<CGInfo> candidates = group.Value;
+            int representativeIndex = UnityEngine.Random.Range(0, candidates.Count);
+            CGInfo representative = candidates[representativeIndex];
+
+            // 实际触发了打工事件的打工类型优先入选，每种类型只占一个代表名额。
+            if (eventJobTypeKeys.Contains(group.Key) && actCG.Count < WeeklyCgCount)
+            {
+                actCG.Add(representative);
+                prioritizedTypeCount++;
+            }
+            else
+            {
+                otherTypeRepresentatives.Add(representative);
+            }
+
             for (int i = 0; i < candidates.Count; i++)
             {
-                if (i != distinctIndex)
+                if (i != representativeIndex)
                     duplicateCandidates.Add(candidates[i]);
             }
         }
 
-        Shuffle(distinctCandidates);
-        Shuffle(duplicateCandidates);
-
-        foreach (CGInfo candidate in distinctCandidates)
+        // 事件类型之外，优先从本周其余打工类型中随机选取互不重复的代表补位。
+        Shuffle(otherTypeRepresentatives);
+        foreach (CGInfo candidate in otherTypeRepresentatives)
         {
             if (actCG.Count == WeeklyCgCount)
                 break;
@@ -2108,6 +2133,8 @@ public class JobManager : MonoBehaviour
             actCG.Add(candidate);
         }
 
+        // 本周不同打工类型仍不足三个时，才从剩余实例中随机补足，允许画面重复。
+        Shuffle(duplicateCandidates);
         foreach (CGInfo candidate in duplicateCandidates)
         {
             if (actCG.Count == WeeklyCgCount)
@@ -2117,7 +2144,8 @@ public class JobManager : MonoBehaviour
         }
 
         actCG.Sort((left, right) => left.scheduleIndex.CompareTo(right.scheduleIndex));
-        Debug.Log($"[JobManager] 第 {currentWeek} 周随机选取 {actCG.Count} 张打工 CG。");
+        Debug.Log(
+            $"[JobManager] 第 {currentWeek} 周选取 {actCG.Count} 张打工 CG，其中优先匹配 {prioritizedTypeCount} 种触发打工事件的打工类型。");
     }
 
     private static void Shuffle<T>(List<T> items)
