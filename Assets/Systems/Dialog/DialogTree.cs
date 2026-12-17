@@ -447,8 +447,9 @@ public class DialogTree
 
             if (cell[(int)DialogColumn.statName] != "")
             {
-                string[] Changers = cell[(int)DialogColumn.statName].Split('+');
-                string[] Vals = cell[(int)DialogColumn.statAmount].Split('+');
+                // 多组影响数值/影响量使用 | 连接；条件列仍使用 +。
+                string[] Changers = cell[(int)DialogColumn.statName].Split('|');
+                string[] Vals = cell[(int)DialogColumn.statAmount].Split('|');
                 for (int j = 0; j < Changers.Length; j++)
                 {
                     //Debug.Log(Changers[j]);
