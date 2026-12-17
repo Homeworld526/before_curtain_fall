@@ -7,6 +7,8 @@ public class DateManager : MonoBehaviour
 {
     public static DateManager Instance;
 
+    private static readonly System.DateTime StartDate = new System.DateTime(2026, 10, 15);
+
     public int Day = 0;
     public TextMeshProUGUI DayText;
 
@@ -20,6 +22,11 @@ public class DateManager : MonoBehaviour
         {
             Destroy(gameObject);
         }
+    }
+
+    private void Start()
+    {
+        UpdateUI();
     }
 
     private void OnDestroy()
@@ -36,6 +43,7 @@ public class DateManager : MonoBehaviour
     }
     void UpdateUI()
     {
-        DayText.text = 11 + "/" + (15 + Day);
+        System.DateTime currentDate = StartDate.AddDays(Day);
+        DayText.text = $"{currentDate.Month}/{currentDate.Day}";
     }
 }

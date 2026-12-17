@@ -104,7 +104,7 @@ public class JobManager : MonoBehaviour
     public TimeSlot currentTimeSlot = TimeSlot.Morning;
     public int totalDays = 0;
     private int usedDaysInWeek = 0;
-    private readonly System.DateTime startDate = new System.DateTime(2025, 11, 18);
+    private readonly System.DateTime startDate = new System.DateTime(2026, 10, 15);
     public System.DateTime CurrentGameDate => startDate.AddDays(totalDays);
     #endregion
 

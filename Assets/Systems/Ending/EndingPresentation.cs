@@ -31,6 +31,7 @@ public sealed class EndingPresentation : MonoBehaviour
 
         CreateTextIfNeeded();
         titleText.font = titleFont;
+        titleText.fontStyle = FontStyles.Normal;
         canvasGroup.alpha = 0f;
         canvasGroup.interactable = false;
         canvasGroup.blocksRaycasts = false;
@@ -93,7 +94,7 @@ public sealed class EndingPresentation : MonoBehaviour
                 Vector2.zero,
                 new Vector2(1500f, 120f),
                 52f,
-                FontStyles.Bold,
+                FontStyles.Normal,
                 TextAlignmentOptions.Center);
         }
 
