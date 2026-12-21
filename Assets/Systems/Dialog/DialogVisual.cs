@@ -48,6 +48,15 @@ public class DialogVisual : SingleCase<DialogVisual>
     {
         ResetAutoPlay();
         CG.sprite = LoadSprite(DialogCGResources.GetPath("黑屏"));
+        ClearDisplayedText();
+    }
+
+    /// <summary>
+    /// 场景反序列化的占位文字不是有效剧情内容。对话表尚未解析并定位到要显示的行时，
+    /// 先清空这些文字，等 Visualize 写入真实台词后再显示。
+    /// </summary>
+    private void ClearDisplayedText()
+    {
         diaName.text = "";
         text.text = "";
     }
@@ -382,6 +391,12 @@ public class DialogVisual : SingleCase<DialogVisual>
         }
     }
 
+    private void Start()
+    {
+        if (IsPrimaryInstance)
+            ClearDisplayedText();
+    }
+
     public bool monitoringMouse;
     public DialogType currentType;
     public int clickDelay = 0;
@@ -393,6 +408,7 @@ public class DialogVisual : SingleCase<DialogVisual>
         _shakeEffect.ResetEffect();
         StopAllCoroutines();
         ResetAutoPlay();
+        ClearDisplayedText();
         skipRoutine = null;
         LoadRoutine = null;
         TextPrintCor = null;
@@ -418,6 +434,7 @@ public class DialogVisual : SingleCase<DialogVisual>
         _shakeEffect.ResetEffect();
         StopAllCoroutines();
         ResetAutoPlay();
+        ClearDisplayedText();
         _autoTransitionProcessedIndex = -1;
         _endingDialog = false;
         Loaading = true;
@@ -1278,6 +1295,7 @@ private IEnumerator UpdateOpponentPicAsync(DialogNode tmp, bool instant = false)
 
     public void StartDialog(int startIndex)
     {
+        ClearDisplayedText();
         _autoTransitionScenes.Clear();
         _autoTransitionProcessedIndex = -1;
         ClearSpriteCache();

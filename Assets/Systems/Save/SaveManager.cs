@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
@@ -67,6 +67,12 @@ public class SaveManager: SingleCase<SaveManager>
     
     public void AddSave(int saveSlot)
     {
+        if (!SaveSystem.CanSaveInCurrentScene)
+        {
+            Debug.LogWarning("[SaveManager] 主界面只能读档，已阻止进入存档流程。");
+            return;
+        }
+
         ShowConfirmDialog("确认保存？", () => PerformSave(saveSlot));
     }
 

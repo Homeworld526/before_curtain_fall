@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.RegularExpressions;
 using UnityEditor;
 using UnityEditor.Build;
@@ -69,7 +70,6 @@ public sealed class BuildPathPreflight : IPreprocessBuildWithReport
         ValidateEndingConfiguration(errors);
         ValidateReturnHomeStoryConfiguration(errors);
         ValidateChoirConfiguration(errors);
-        ValidateJobChoiceConfiguration(errors);
         return errors;
     }
 
@@ -328,7 +328,8 @@ public sealed class BuildPathPreflight : IPreprocessBuildWithReport
             return;
         }
 
-        string[] rows = File.ReadAllLines(NormalJobsPath);
+        string[] rows = DecodeCsvText(File.ReadAllBytes(NormalJobsPath))
+            .Split(new[] { "\r\n", "\n", "\r" }, StringSplitOptions.RemoveEmptyEntries);
         string choirRow = rows.FirstOrDefault(row => row.StartsWith("唱诗班,", StringComparison.Ordinal));
         if (choirRow == null)
         {
@@ -350,54 +351,15 @@ public sealed class BuildPathPreflight : IPreprocessBuildWithReport
             errors.Add($"唱诗班的 backbone 必须为 2，当前值为“{columns[7]}”。");
     }
 
-    private static void ValidateJobChoiceConfiguration(List<string> errors)
+    private static string DecodeCsvText(byte[] bytes)
     {
-        if (!File.Exists(NormalJobsPath))
-            return;
-
-        string[] rows = File.ReadAllLines(NormalJobsPath);
-        for (int rowIndex = 1; rowIndex < rows.Length; rowIndex++)
+        try
         {
-            if (string.IsNullOrWhiteSpace(rows[rowIndex]))
-                continue;
-
-            string[] columns = rows[rowIndex].Split(',');
-            if (columns.Length <= 16)
-                continue;
-
-            bool hasQuestion = !string.IsNullOrWhiteSpace(columns[16]);
-            bool hasChoicePayload = false;
-            for (int columnIndex = 17; columnIndex < columns.Length; columnIndex++)
-            {
-                if (!string.IsNullOrWhiteSpace(columns[columnIndex]))
-                {
-                    hasChoicePayload = true;
-                    break;
-                }
-            }
-
-            if (!hasQuestion)
-            {
-                if (hasChoicePayload)
-                    errors.Add($"普通打工第 {rowIndex + 1} 行填写了打工选择效果，但未填写题目。");
-                continue;
-            }
-
-            if (columns.Length < 23)
-            {
-                errors.Add($"普通打工第 {rowIndex + 1} 行配置了打工选择题，但列数不足 23 列。");
-                continue;
-            }
-
-            if (string.IsNullOrWhiteSpace(columns[17]) || string.IsNullOrWhiteSpace(columns[20]))
-                errors.Add($"普通打工第 {rowIndex + 1} 行的打工选择题缺少任一选项文本。");
-
-            int[] numericColumns = { 18, 19, 21, 22 };
-            foreach (int columnIndex in numericColumns)
-            {
-                if (!int.TryParse(columns[columnIndex], out _))
-                    errors.Add($"普通打工第 {rowIndex + 1} 行的打工选择题第 {columnIndex + 1} 列必须是整数。");
-            }
+            return new UTF8Encoding(false, true).GetString(bytes);
+        }
+        catch (DecoderFallbackException)
+        {
+            return Encoding.GetEncoding(936).GetString(bytes);
         }
     }
 

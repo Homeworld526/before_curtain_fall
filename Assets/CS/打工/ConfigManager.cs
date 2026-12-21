@@ -12,8 +12,6 @@ public class ConfigManager : MonoBehaviour
     private const string CharacterWorkEventsResourcePath = "SchemaTable/Configs/CharacterWorkEvents";
     private const int WorkEventColumnCount = 15;
     private const int CharacterWorkEventColumnCount = 16;
-    private static readonly UTF8Encoding StrictUtf8 = new UTF8Encoding(false, true);
-    private static readonly Encoding Gb18030 = Encoding.GetEncoding(936);
 
     public static ConfigManager Instance { get; private set; }
 
@@ -71,7 +69,7 @@ public class ConfigManager : MonoBehaviour
             return;
         }
 
-        List<string[]> rows = ParseCsvRows(DecodeCsvText(text), resourceName);
+        List<string[]> rows = ParseCsvRows(CsvTextDecoder.Decode(text), resourceName);
         Debug.Log($"[LoadCsv] {resourceName} 共有 {rows.Count} 行");
         
         if (rows.Count < 2)
@@ -184,7 +182,7 @@ public class ConfigManager : MonoBehaviour
         if (text == null)
             throw new FileNotFoundException($"未找到打工事件配置: {WorkEventsResourcePath}");
 
-        List<string[]> rows = ParseCsvRows(DecodeCsvText(text), WorkEventsResourcePath);
+        List<string[]> rows = ParseCsvRows(CsvTextDecoder.Decode(text), WorkEventsResourcePath);
         if (rows.Count < 2)
         {
             throw new InvalidDataException($"[LoadWorkEvents] {WorkEventsResourcePath} 至少需要表头和一条事件配置。");
@@ -243,7 +241,7 @@ public class ConfigManager : MonoBehaviour
         if (text == null)
             throw new FileNotFoundException($"未找到角色打工事件配置: {CharacterWorkEventsResourcePath}");
 
-        List<string[]> rows = ParseCsvRows(DecodeCsvText(text), CharacterWorkEventsResourcePath);
+        List<string[]> rows = ParseCsvRows(CsvTextDecoder.Decode(text), CharacterWorkEventsResourcePath);
         if (rows.Count == 0 || IsBlankCsvRow(rows[0]))
         {
             throw new InvalidDataException(
@@ -433,18 +431,6 @@ public class ConfigManager : MonoBehaviour
             throw new KeyNotFoundException($"未找到角色打工事件 ID “{eventId}”。");
 
         return workEvent;
-    }
-
-    private static string DecodeCsvText(TextAsset text)
-    {
-        try
-        {
-            return StrictUtf8.GetString(text.bytes);
-        }
-        catch (DecoderFallbackException)
-        {
-            return Gb18030.GetString(text.bytes);
-        }
     }
 
     private static List<string[]> ParseCsvRows(string csvText, string resourceName)

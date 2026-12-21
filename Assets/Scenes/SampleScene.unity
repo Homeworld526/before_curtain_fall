@@ -2484,10 +2484,6 @@ PrefabInstance:
       propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_TargetAssemblyTypeName
       value: ShowMapButton, Assembly-CSharp
       objectReference: {fileID: 0}
-    - target: {fileID: 546608702424681294, guid: ffaa07b4a4b545e469510b49816fec33, type: 3}
-      propertyPath: _customClip
-      value: 
-      objectReference: {fileID: 8300000, guid: 7cf6a41f9ff09884183d12514ddcbc9f, type: 3}
     - target: {fileID: 546608702497131984, guid: ffaa07b4a4b545e469510b49816fec33, type: 3}
       propertyPath: detailPrefab
       value: 
@@ -13115,10 +13111,6 @@ PrefabInstance:
       propertyPath: m_Layer
       value: 5
       objectReference: {fileID: 0}
-    - target: {fileID: 7132004763855946177, guid: 73e3882fa9544c94c8ab05be11458f83, type: 3}
-      propertyPath: m_Sprite
-      value: 
-      objectReference: {fileID: 21300000, guid: db76f0e32cdb5b542876fca54976ca9b, type: 3}
     - target: {fileID: 7132004763855946179, guid: 73e3882fa9544c94c8ab05be11458f83, type: 3}
       propertyPath: m_SizeDelta.x
       value: 1229.067
@@ -29890,10 +29882,6 @@ PrefabInstance:
       propertyPath: m_AnchoredPosition.y
       value: 141.3855
       objectReference: {fileID: 0}
-    - target: {fileID: 1589653968586800476, guid: 154cc9d7f227a3144a19c6202a794a1b, type: 3}
-      propertyPath: m_Sprite
-      value: 
-      objectReference: {fileID: 21300000, guid: 1dddc16e979bf35439fe91c51a5f631f, type: 3}
     - target: {fileID: 2323031935198721619, guid: 154cc9d7f227a3144a19c6202a794a1b, type: 3}
       propertyPath: m_Enabled
       value: 1

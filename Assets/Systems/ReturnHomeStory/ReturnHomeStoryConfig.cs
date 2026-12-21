@@ -47,9 +47,6 @@ public sealed class ReturnHomeStoryConfig
     private const int FirstConditionColumn = 4;
     private const int ConditionColumnCount = 3;
 
-    private static readonly UTF8Encoding StrictUtf8 = new UTF8Encoding(false, true);
-    private static readonly Encoding Gb18030 = Encoding.GetEncoding(936);
-
     [Serializable]
     public sealed class Condition
     {
@@ -300,14 +297,7 @@ public sealed class ReturnHomeStoryConfig
 
     private static string DecodeCsvText(TextAsset text)
     {
-        try
-        {
-            return StrictUtf8.GetString(text.bytes);
-        }
-        catch (DecoderFallbackException)
-        {
-            return Gb18030.GetString(text.bytes);
-        }
+        return CsvTextDecoder.Decode(text);
     }
 
     private static List<string[]> ParseCsvRows(string csvText, string sourceName)

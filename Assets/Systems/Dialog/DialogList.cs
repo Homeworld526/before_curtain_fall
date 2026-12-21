@@ -352,7 +352,7 @@ public class DialogList : SingleCase<DialogList>
     public static void ResetStaticState()
     {
         CurrentIndex = 0;
-        SuppressAutoDialog = false;
+        // 读档切场景前设置的抑制必须保留到新场景完成恢复；常规切换由调用方显式清零。
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         GmDebugMenu.ReapplyPendingDialogSuppression();
 #endif

@@ -1,7 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
 using System;
-using System.Text;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -37,8 +36,6 @@ public enum DialogColumn
 public class DialogTree
 {
 
-    private static readonly UTF8Encoding StrictUtf8 = new UTF8Encoding(false, true);
-    private static readonly Encoding Gbk = Encoding.GetEncoding(936);
     private const int ColumnCount = (int)DialogColumn.lockedNext + 1;
 
     private DialogNode lastDia;
@@ -59,15 +56,8 @@ public class DialogTree
 
     private static string DecodeTextAsset(TextAsset sheet)
     {
-        try
-        {
-            return StrictUtf8.GetString(sheet.bytes);
-        }
-        catch (DecoderFallbackException)
-        {
-            // 旧剧情 CSV 以 GBK 保存；TextAsset.text 会将其中的字节替换为 U+FFFD。
-            return Gbk.GetString(sheet.bytes);
-        }
+        // 旧剧情 CSV 以 GBK 保存；TextAsset.text 会将其中的字节替换为 U+FFFD。
+        return CsvTextDecoder.Decode(sheet);
     }
 
     public void BuildTreeFromText(string text)

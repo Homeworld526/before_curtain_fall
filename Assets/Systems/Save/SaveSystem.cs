@@ -312,6 +312,12 @@ public class SaveSystem : SingleCase<SaveSystem>
             onComplete?.Invoke(false, slotIndex);
             return;
         }
+        if (!CanSaveInCurrentScene)
+        {
+            Debug.LogWarning("[SaveSystem] 当前不在游戏主场景，已阻止存档。");
+            onComplete?.Invoke(false, slotIndex);
+            return;
+        }
 
         saveRoutine = StartCoroutine(SaveGameCoroutine(slotIndex, onComplete));
     }
@@ -327,9 +333,22 @@ public class SaveSystem : SingleCase<SaveSystem>
             onComplete?.Invoke(false, slotIndex);
             yield break;
         }
+        if (!CanSaveInCurrentScene)
+        {
+            Debug.LogWarning("[SaveSystem] 当前不在游戏主场景，已阻止存档。");
+            onComplete?.Invoke(false, slotIndex);
+            yield break;
+        }
 
         yield return new WaitUntil(() => !WaitForSaveBlockToClear &&
             (DialogVisual.Instance == null || !DialogVisual.Instance.ForceNoClickSkip));
+        if (!CanSaveInCurrentScene)
+        {
+            Debug.LogWarning("[SaveSystem] 等待截图期间已离开游戏主场景，已取消存档。");
+            saveRoutine = null;
+            onComplete?.Invoke(false, slotIndex);
+            yield break;
+        }
 
         // 如果没有当前存档数据，创建新的
         if (currentSaveData == null)
@@ -360,6 +379,13 @@ public class SaveSystem : SingleCase<SaveSystem>
         }
         
         currentSaveData.Pic = screenshotPath;
+        if (!CanSaveInCurrentScene)
+        {
+            Debug.LogWarning("[SaveSystem] 截图完成时已离开游戏主场景，已取消存档。");
+            saveRoutine = null;
+            onComplete?.Invoke(false, slotIndex);
+            yield break;
+        }
 
         try
         {
@@ -469,15 +495,14 @@ public class SaveSystem : SingleCase<SaveSystem>
                 //   3. MarkCompleted(A) 被执行 → A 被标记已完成 → 感叹号消失、无法拜访
                 // ResetPlaying 会清理 isPlaying、_currentStoryDialogIndex 并取消订阅 DialogEnded，
                 // 随后 ApplyActiveDialogTriggerData → RestorePlayingState 会正确恢复存档中的 B。
-                foreach (var trigger in FindObjectsOfType<DialogTrigger>(true))
-                    trigger.ResetPlaying();
-                ApplyLoadData();
-                string dialogScenePath = GetDialogScenePath(slotIndex);
                 if (SceneManager.GetActiveScene().name != "SampleScene")
                 {
+                    // 主界面等非游戏场景尚未创建 JobManager/DialogList 等游戏对象，
+                    // 不能在这里 ApplyLoadData。等 SampleScene 初始化完成后再重新读档并应用。
                     void OnSceneLoaded(Scene scene, LoadSceneMode mode)
                     {
                         SceneManager.sceneLoaded -= OnSceneLoaded;
+                        DialogList.SuppressAutoDialog = true;
                         SceneCenter.Instance.StartCoroutine(LoadGameDelay(slotIndex));
                     }
                     SceneManager.sceneLoaded += OnSceneLoaded;
@@ -485,15 +510,19 @@ public class SaveSystem : SingleCase<SaveSystem>
                 }
                 else
                 {
+                    foreach (var trigger in FindObjectsOfType<DialogTrigger>(true))
+                        trigger.ResetPlaying();
+                    ApplyLoadData();
+                    string dialogScenePath = GetDialogScenePath(slotIndex);
                     Dialog.gameObject.SetActive(false);
                     DialogSerializer.LoadRuntimeScene(dialogScenePath);
                     Dialog.gameObject.SetActive(true);
                     
                     // 重新启动对话以加载内容（人物立绘、对话文本等）
                     StartCoroutine(RestoreDialogContentAfterLoad());
+                    // 对话存档已在 ApplyLoadData 中恢复完毕，解除抑制
+                    DialogList.SuppressAutoDialog = false;
                 }
-                // 对话存档已在 ApplyLoadData 中恢复完毕，解除抑制
-                DialogList.SuppressAutoDialog = false;
             }
             return true;
         }
@@ -507,18 +536,11 @@ public class SaveSystem : SingleCase<SaveSystem>
 
     private IEnumerator LoadGameDelay(int slotIndex)
     {
-        // 等待新场景的 SaveSystem Start() 执行完毕（saveFolderPath 被初始化）
+        // 等待新场景各对象的 Start() 执行完毕，确保 JobManager/DialogList 等已初始化。
         yield return new WaitUntil(() => Instance != null && !string.IsNullOrEmpty(Instance.saveFolderPath));
-        // 确保抑制标志在新实例的 LoadGame 中仍然生效
+        // 场景切换期间 DialogList 会重建；继续抑制旧 PlayerPrefs 触发的自动播话。
         DialogList.SuppressAutoDialog = true;
         Instance.LoadGame(slotIndex);
-        
-        // 如果是对话存档，等待一帧后再恢复对话内容
-        yield return null;
-        if (Instance.currentSaveData != null && Instance.currentSaveData.PlayerData.isInDialog)
-        {
-            yield return Instance.StartCoroutine(Instance.RestoreDialogContentAfterLoad());
-        }
     }
     
     /// <summary>
@@ -1591,6 +1613,9 @@ public class SaveSystem : SingleCase<SaveSystem>
         currentSaveData = new CompleteSaveData();
         BackboneSystem.BeginNewGame();
     }
+
+    /// <summary>只有进入游戏主场景后才允许保存，主界面等场景的存档界面只能读档。</summary>
+    public static bool CanSaveInCurrentScene => SceneManager.GetActiveScene().name == "SampleScene";
 
     private void CollectDialogStatsData()
     {
