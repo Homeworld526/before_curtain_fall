@@ -25,3 +25,27 @@ MonoBehaviour:
     storyDialogIndex: -1
     mask: {fileID: 2800000, guid: b8f2f8ed8a5688047a9ecdeb13fb6760, type: 3}
     title: "\u91D1\u94B1\u5F52\u96F6"
+  - id: XL-BE1
+    storyDialogIndex: 20
+    mask: {fileID: 2800000, guid: b8f2f8ed8a5688047a9ecdeb13fb6760, type: 3}
+    title: "BE 1 \u00B7 \u4F60\u7684\u5973\u4E3B\u89D2\u6362\u4EBA\u4E86"
+  - id: XL-BE2
+    storyDialogIndex: 21
+    mask: {fileID: 2800000, guid: b8f2f8ed8a5688047a9ecdeb13fb6760, type: 3}
+    title: "BE 2 \u00B7 \u4E00\u65E0\u6240\u6709"
+  - id: XL-HE1
+    storyDialogIndex: 22
+    mask: {fileID: 2800000, guid: b8f2f8ed8a5688047a9ecdeb13fb6760, type: 3}
+    title: "HE 1 \u00B7 \u5E84\u56ED\u7B3C\u4E2D\u9E1F"
+  - id: XL-TE
+    storyDialogIndex: 23
+    mask: {fileID: 2800000, guid: b8f2f8ed8a5688047a9ecdeb13fb6760, type: 3}
+    title: "TE \u00B7 \u6C38\u8FDC\u8BB0\u4F4F\u6211"
+  - id: XL-BE3
+    storyDialogIndex: 24
+    mask: {fileID: 2800000, guid: b8f2f8ed8a5688047a9ecdeb13fb6760, type: 3}
+    title: "BE 3 \u00B7 \u590F\u4F26\u79BB\u5F00\u4E86"
+  - id: XL-HE2
+    storyDialogIndex: 25
+    mask: {fileID: 2800000, guid: b8f2f8ed8a5688047a9ecdeb13fb6760, type: 3}
+    title: "HE 2 \u00B7 \u4E24\u4E2A\u4EBA\u7684\u5267\u56E2"

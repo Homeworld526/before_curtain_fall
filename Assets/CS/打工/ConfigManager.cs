@@ -113,7 +113,9 @@ public class ConfigManager : MonoBehaviour
                 job.rewards = new int[3];
                 for (int k = 0; k < 3; k++) job.rewards[k] = int.Parse(cols[colIndex++]);
                 job.Backbone = int.Parse(cols[colIndex++]);
-                colIndex++;
+                job.upgradeThreshold = int.Parse(cols[colIndex++]);
+                if (job.upgradeThreshold <= 0)
+                    throw new InvalidDataException($"[LoadCsv] {resourceName} 第 {i} 行每级升级次数必须大于 0。");
                 job.imageName = cols[colIndex++];
                 job.unlockWeek = 1;
                 job.favorIncrement = 0;
@@ -207,17 +209,15 @@ public class ConfigManager : MonoBehaviour
                 id = cols[0].Trim(),
                 title = cols[1].Trim(),
                 description = cols[2].Trim(),
-                thirdOptionRequiredLevel = ParseThirdChoiceRequiredLevel(cols[3], WorkEventsResourcePath, i),
                 option1 = CreateWorkEventOption(cols, 6, WorkEventsResourcePath, i, 1),
-                option2 = CreateWorkEventOption(cols, 9, WorkEventsResourcePath, i, 2),
-                option3 = CreateWorkEventOption(cols, 12, WorkEventsResourcePath, i, 3)
+                option2 = CreateWorkEventOption(cols, 9, WorkEventsResourcePath, i, 2)
             };
-            ParseThirdOptionBackboneRequirement(
-                cols[4],
-                cols[5],
-                WorkEventsResourcePath,
-                i,
-                workEvent);
+            if (HasThirdOption(cols, 12, WorkEventsResourcePath, i))
+            {
+                workEvent.thirdOptionRequiredLevel = ParseThirdChoiceRequiredLevel(cols[3], WorkEventsResourcePath, i);
+                ParseThirdOptionBackboneRequirement(cols[4], cols[5], WorkEventsResourcePath, i, workEvent);
+                workEvent.option3 = CreateWorkEventOption(cols, 12, WorkEventsResourcePath, i, 3);
+            }
 
             if (string.IsNullOrWhiteSpace(workEvent.id)
                 || string.IsNullOrWhiteSpace(workEvent.title)
@@ -269,18 +269,16 @@ public class ConfigManager : MonoBehaviour
                 description = cols[2].Trim(),
                 requiredAffectionLevel = ParseNonNegativeInt(
                     cols[3], CharacterWorkEventsResourcePath, i, "事件解锁好感度要求"),
-                thirdOptionRequiredAffectionLevel = ParseNonNegativeInt(
-                    cols[4], CharacterWorkEventsResourcePath, i, "第三选项解锁好感度要求"),
                 option1 = CreateCharacterWorkEventOption(cols, 7, CharacterWorkEventsResourcePath, i, 1),
-                option2 = CreateCharacterWorkEventOption(cols, 10, CharacterWorkEventsResourcePath, i, 2),
-                option3 = CreateCharacterWorkEventOption(cols, 13, CharacterWorkEventsResourcePath, i, 3)
+                option2 = CreateCharacterWorkEventOption(cols, 10, CharacterWorkEventsResourcePath, i, 2)
             };
-            ParseThirdOptionBackboneRequirement(
-                cols[5],
-                cols[6],
-                CharacterWorkEventsResourcePath,
-                i,
-                workEvent);
+            if (HasThirdOption(cols, 13, CharacterWorkEventsResourcePath, i))
+            {
+                workEvent.thirdOptionRequiredAffectionLevel = ParseNonNegativeInt(
+                    cols[4], CharacterWorkEventsResourcePath, i, "第三选项解锁好感度要求");
+                ParseThirdOptionBackboneRequirement(cols[5], cols[6], CharacterWorkEventsResourcePath, i, workEvent);
+                workEvent.option3 = CreateCharacterWorkEventOption(cols, 13, CharacterWorkEventsResourcePath, i, 3);
+            }
 
             if (string.IsNullOrWhiteSpace(workEvent.id)
                 || string.IsNullOrWhiteSpace(workEvent.title)
@@ -298,6 +296,24 @@ public class ConfigManager : MonoBehaviour
 
             characterWorkEvents.Add(workEvent.id, workEvent);
         }
+    }
+
+    // 只有选项三的三项内容全空时才省略它，同时忽略其专属门槛。
+    private static bool HasThirdOption(string[] cols, int startIndex, string resourceName, int rowIndex)
+    {
+        bool hasText = !string.IsNullOrWhiteSpace(cols[startIndex]);
+        bool hasDeltas = !string.IsNullOrWhiteSpace(cols[startIndex + 1]);
+        bool hasResult = !string.IsNullOrWhiteSpace(cols[startIndex + 2]);
+        if (!hasText && !hasDeltas && !hasResult)
+            return false;
+
+        if (!hasText || !hasDeltas || !hasResult)
+        {
+            throw new InvalidDataException(
+                $"[LoadCsv] {resourceName} 第 {rowIndex} 行的选项三文本、影响数值和结果文本必须全部填写或全部留空。");
+        }
+
+        return true;
     }
 
     private static WorkEventOption CreateWorkEventOption(
@@ -623,6 +639,10 @@ public class ConfigManager : MonoBehaviour
             case "晚上": return TimeType.NightOnly;
             case "SundayOnly":
             case "周日": return TimeType.SundayOnly;
+            case "SundayMorning": return TimeType.SundayMorning;
+            case "OddWeekMorning": return TimeType.OddWeekMorning;
+            case "EvenWeekMorning": return TimeType.EvenWeekMorning;
+            case "MusicBarNight": return TimeType.MusicBarNight;
             case "MorningOnly":
             case "上午": return TimeType.MorningOnly;
             case "AfternoonOnly":

@@ -41,6 +41,7 @@ public class TitleMatching : MonoBehaviour, IEffect
 
     public void ResetEffect()
     {
-        throw new System.NotImplementedException();
+        StopAllCoroutines();
+        GetComponent<TextMeshProUGUI>().alignment = TextAlignmentOptions.Center;
     }
 }

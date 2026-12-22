@@ -18,6 +18,7 @@ public enum ReturnHomeTriggerType
 {
     Ending = 1,
     Story = 2,
+    WeeklyStory = 3,
 }
 
 public enum ReturnHomeConditionType
@@ -207,7 +208,7 @@ public sealed class ReturnHomeStoryConfig
             if (!Enum.IsDefined(typeof(ReturnHomeTriggerType), entry.triggerType))
             {
                 throw new InvalidOperationException(
-                    $"回家自动剧情“{entry.id}”的触发类型无效：{(int)entry.triggerType}，可选值为 1（触发结局）或 2（触发剧情）。");
+                    $"回家自动剧情“{entry.id}”的触发类型无效：{(int)entry.triggerType}，可选值为 1（结局）、2（回家剧情）或 3（周结算剧情）。");
             }
             if (string.IsNullOrWhiteSpace(entry.triggerIndex))
                 throw new InvalidOperationException($"回家自动剧情“{entry.id}”缺少触发索引。");
@@ -250,10 +251,10 @@ public sealed class ReturnHomeStoryConfig
     private static ReturnHomeTriggerType ParseTriggerType(string text, string sourceName, int rowNumber)
     {
         if (!int.TryParse(text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int value)
-            || (value != (int)ReturnHomeTriggerType.Ending && value != (int)ReturnHomeTriggerType.Story))
+            || !Enum.IsDefined(typeof(ReturnHomeTriggerType), value))
         {
             throw new InvalidDataException(
-                $"[ReturnHomeStory] {sourceName} 第 {rowNumber} 行触发类型“{text}”无效，只能为 1（触发结局）或 2（触发剧情）。");
+                $"[ReturnHomeStory] {sourceName} 第 {rowNumber} 行触发类型“{text}”无效，只能为 1（结局）、2（回家剧情）或 3（周结算剧情）。");
         }
 
         return (ReturnHomeTriggerType)value;
@@ -430,8 +431,9 @@ public static class ReturnHomeStoryService
     /// 读档时恢复已触发规则 id。旧存档没有该记录时，兼容迁移旧的
     /// DialogStats 一次性标记。
     /// </summary>
-    public static void LoadTriggeredRuleIds(List<string> savedIds)
+    public static void LoadTriggeredRuleIds(List<string> savedIds, int restoredStoryIndex = -1)
     {
+        ResetRuntimeState();
         TriggeredRuleIds.Clear();
         if (savedIds != null)
         {
@@ -448,6 +450,15 @@ public static class ReturnHomeStoryService
         {
             if (dialogList.statData.GetInt(GetLegacyTriggeredFlag(entry.id), 0) != 0)
                 TriggeredRuleIds.Add(entry.id);
+
+            // 自动剧情中途读档时，用已触发的规则和当前对话恢复来源。
+            if (restoredStoryIndex >= 0 && entry.triggerType != ReturnHomeTriggerType.Ending
+                && TriggeredRuleIds.Contains(entry.id)
+                && dialogList.FindDialogIndexByName(entry.triggerIndex) == restoredStoryIndex)
+            {
+                _automaticStoryActive = true;
+                _activeStoryId = entry.id;
+            }
         }
     }
 
@@ -491,7 +502,7 @@ public static class ReturnHomeStoryService
 
         ReturnHomeStoryConfig config = GetConfig();
         DialogList dialogList = RequireDialogList();
-        ReturnHomeStoryConfig.Entry selected = SelectEntry(config);
+        ReturnHomeStoryConfig.Entry selected = SelectEntry(config, source);
         if (selected == null)
             return false;
 
@@ -512,6 +523,7 @@ public static class ReturnHomeStoryService
 
                 Debug.Log($"[ReturnHomeStory] {source} 触发结局“{selected.triggerIndex}”（规则 {selected.id}）。");
                 return true;
+            case ReturnHomeTriggerType.WeeklyStory:
             case ReturnHomeTriggerType.Story:
                 int dialogIndex = dialogList.FindDialogIndexByName(selected.triggerIndex);
                 if (dialogIndex < 0)
@@ -537,11 +549,14 @@ public static class ReturnHomeStoryService
         }
     }
 
-    private static ReturnHomeStoryConfig.Entry SelectEntry(ReturnHomeStoryConfig config)
+    private static ReturnHomeStoryConfig.Entry SelectEntry(ReturnHomeStoryConfig config, ReturnHomeTriggerSource source)
     {
         ReturnHomeStoryConfig.Entry selected = null;
         foreach (ReturnHomeStoryConfig.Entry entry in config.entries)
         {
+            if (entry.triggerType == ReturnHomeTriggerType.WeeklyStory
+                && source != ReturnHomeTriggerSource.WeeklySettlementClosed)
+                continue;
             if (TriggeredRuleIds.Contains(entry.id) || !entry.IsEligible())
                 continue;
 

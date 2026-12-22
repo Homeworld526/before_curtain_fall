@@ -1885,7 +1885,7 @@ MonoBehaviour:
   confirmTitleText: {fileID: 1540789966}
   confirmTitle: "\u786E\u5B9A\u8981\u62DC\u8BBF\u9648\u7389\u6F8D\u5417\uFF1F"
   confirmDescText: {fileID: 1065539150}
-  confirmContent: "\u9648\u7389\u6F8D\u597D\u611F+10\n\u8017\u65F6\uFF1A\u4E00\u5929"
+  confirmContent: "\u9648\u7389\u6F8D\u597D\u611F+{visitAffection}\n\u8017\u65F6\uFF1A\u4E00\u5929"
   showMapButton: {fileID: 1949963270}
 --- !u!224 &108284228 stripped
 RectTransform:
@@ -2874,7 +2874,7 @@ PrefabInstance:
       objectReference: {fileID: 1949963270}
     - target: {fileID: 546608703987471283, guid: ffaa07b4a4b545e469510b49816fec33, type: 3}
       propertyPath: confirmContent
-      value: "\u5F20\u6D77\u5FC3\u597D\u611F+10\n\u8017\u65F6\uFF1A\u4E00\u5929"
+      value: "\u5F20\u6D77\u5FC3\u597D\u611F+{visitAffection}\n\u8017\u65F6\uFF1A\u4E00\u5929"
       objectReference: {fileID: 0}
     - target: {fileID: 546608703987471283, guid: ffaa07b4a4b545e469510b49816fec33, type: 3}
       propertyPath: storyDotConfig
@@ -6553,7 +6553,7 @@ MonoBehaviour:
   confirmTitleText: {fileID: 1540789966}
   confirmTitle: "\u786E\u5B9A\u8981\u62DC\u8BBF\u590F\u4F26\u5417\uFF1F"
   confirmDescText: {fileID: 1065539150}
-  confirmContent: "\u590F\u4F26\u597D\u611F+10\n\u8017\u65F6\uFF1A\u4E00\u5929"
+  confirmContent: "\u590F\u4F26\u597D\u611F+{visitAffection}\n\u8017\u65F6\uFF1A\u4E00\u5929"
   showMapButton: {fileID: 1949963270}
 --- !u!114 &472525288 stripped
 MonoBehaviour:

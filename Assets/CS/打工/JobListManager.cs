@@ -137,11 +137,7 @@ public class JobListManager : MonoBehaviour
         foreach (var kvp in JobManager.Instance._allJobs)
         {
             JobData job = kvp.Value;
-            bool isUnlocked = true;
-            if (!string.IsNullOrEmpty(job.unlockDialogKeyword))
-            {
-                isUnlocked = DialogKeywordDetector.IsKeywordUnlocked(job.unlockDialogKeyword);
-            }
+            bool isUnlocked = JobManager.IsNormalJobUnlocked(job);
             _jobUnlockedState[job.name] = isUnlocked;
         }
 
@@ -184,17 +180,8 @@ public class JobListManager : MonoBehaviour
     bool IsJobUnlockedByDialog(JobData job)
     {
         bool wasUnlocked = _jobUnlockedState.ContainsKey(job.name) && _jobUnlockedState[job.name];
-        bool isNowUnlocked = true;
-        
-        if (!string.IsNullOrEmpty(job.unlockDialogKeyword))
-        {
-            if (!DialogKeywordDetector.IsKeywordUnlocked(job.unlockDialogKeyword))
-            {
-                Debug.Log($"[IsJobUnlockedByDialog] {job.name} 需要完成剧情: {job.unlockDialogKeyword}");
-                isNowUnlocked = false;
-            }
-        }
-        
+        bool isNowUnlocked = JobManager.IsNormalJobUnlocked(job);
+
         if (!wasUnlocked && isNowUnlocked)
         {
             job.hasClickedCue = false;

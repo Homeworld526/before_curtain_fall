@@ -93,7 +93,9 @@ public class NormalEndEvent : DialogEventHost
         {
             Debug.LogWarning("endend");
             //GetComponent<ShowDialog>().Hide(); 
-            JobManager.Instance.AdvanceOneDayAndSetEmpty();
+            // 回家条件触发的剧情不消耗拜访日，也不写入日程格。
+            if (!completedAutomaticReturnHomeStory)
+                JobManager.Instance.AdvanceOneDayAndSetEmpty();
             SoundsManager.Instance.PlayMusic("Audio/Music/小平房间循环曲");
         }
 

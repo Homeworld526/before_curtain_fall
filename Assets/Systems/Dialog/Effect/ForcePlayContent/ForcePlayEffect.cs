@@ -120,10 +120,15 @@ public class ForcePlayEffect : MonoBehaviour, IEffect
 
     public void ResetEffect()
     {
+        if (inplay != null || outplay != null)
+            DialogVisual.Instance.ForceNoClickSkip = false;
         StopAllCoroutines();
         inplay = null;
         outplay = null;
-        Play.alpha = 0;
-        DialogVisual.Instance.ForceNoClickSkip = false;
+        WaitTime = 0f;
+        Play.alpha = 0f;
+        bracket.alpha = 1f;
+        GetComponentInChildren<TitleTracker>(true).ResetTitle();
+        GetComponentInChildren<TitleMatching>(true).ResetEffect();
     }
 }

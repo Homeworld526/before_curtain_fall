@@ -9,11 +9,11 @@ using UnityEngine.EventSystems;
 public class JobManager : MonoBehaviour
 {
     private const string WorkCgResourceDirectory = "CG/WorkCG";
-    private const float WorkEventDialogScale = 2f;
-    private const float WorkEventChoiceTextVerticalOffset = 40f;
+    private const float WorkEventChoiceTextVerticalOffset = 50f;
     private const float WorkEventResultTextWidth = 620f;
-    private const float WorkEventResultTextHeight = 190f;
-    private const float WorkEventResultTextVerticalOffset = -35f;
+    private const float WorkEventResultTextHeight = 238f;
+    private const float WorkEventResultTextVerticalOffset = -12f;
+    private const int WeeklyCharacterJobLimit = 3;
     private const int WeeklyCgCount = 3;
 
     #region 单例
@@ -280,9 +280,6 @@ public class JobManager : MonoBehaviour
     private bool _isFirstSwitchButCueShown = false; // SwitchBut是否第一次显示过Cue
     private bool _skipCGRequested = false; // 是否请求跳过CG
 
-    private DayOfWeek _savedDay = DayOfWeek.Sun;
-    private TimeSlot _savedTimeSlot = TimeSlot.Morning;
-    private int _savedTotalApUsed = 0;
     #endregion
 
     #region 生命周期
@@ -714,6 +711,7 @@ public class JobManager : MonoBehaviour
     {
         RectTransform textRect = confirmDialogText.rectTransform;
         CacheConfirmDialogTextLayout(textRect);
+        textRect.sizeDelta = new Vector2(WorkEventResultTextWidth, 156f);
 
         textRect.anchoredPosition = confirmDialogTextOriginalPosition
             + new Vector2(0f, WorkEventChoiceTextVerticalOffset);
@@ -856,10 +854,10 @@ public class JobManager : MonoBehaviour
 
         TextMeshProUGUI label = labelObject.GetComponent<TextMeshProUGUI>();
         label.font = confirmDialogText.font;
-        label.fontSize = 20f;
+        label.fontSize = confirmDialogText.fontSize;
         label.enableAutoSizing = true;
         label.fontSizeMin = 12f;
-        label.fontSizeMax = 20f;
+        label.fontSizeMax = confirmDialogText.fontSize;
         label.enableWordWrapping = true;
         label.alignment = TextAlignmentOptions.Center;
         label.color = confirmDialogText.color;
@@ -1131,6 +1129,71 @@ public class JobManager : MonoBehaviour
         UpdateSwitchButCueState();
     }
     
+    // 沿用打工表的解锁键，拜访不依赖某句对白是否出现。
+    // 打工报酬只检查大章记录，间章不参与。数组下标为进展减一。
+    private static readonly int[] ProgressWeeks = { 1, 3, 6, 10 };
+    private static readonly int[] ProgressAffection = { 0, 10, 20, 45 };
+    private static readonly string[] MajorChapters = { "一", "二", "三", "四" };
+
+    internal static bool HasCompletedMajorChapter(string npcName, int chapter)
+    {
+        if (chapter < 1 || chapter > MajorChapters.Length)
+            throw new System.ArgumentOutOfRangeException(nameof(chapter));
+        var list = DialogList.Instance;
+        if (list == null)
+            list = DialogLocator.Instance.Dialog.GetComponentInChildren<DialogList>(true);
+        string id = AffectionManager.NormalizeCharacterName(npcName);
+        string title = id == "陈玉树" ? "陈玉澍" : id;
+        int index = list.FindDialogIndexByName(title + MajorChapters[chapter - 1] + "章UTF");
+        return index >= 0 && (StoryDotManager.IsStoryCompleted(id, index)
+            || (id != title && StoryDotManager.IsStoryCompleted(title, index)));
+    }
+
+    public static bool IsNormalJobUnlocked(JobData job)
+    {
+        if (string.IsNullOrEmpty(job.unlockDialogKeyword)
+            || DialogKeywordDetector.IsKeywordUnlocked(job.unlockDialogKeyword))
+            return true;
+        return job.timeType == TimeType.MusicBarNight && HasCompletedMajorChapter("张海心", 1);
+    }
+
+    public int GetCharacterJobLevel(JobData job, int affection)
+    {
+        int level = 0;
+        for (int next = 1; next < ProgressWeeks.Length; next++)
+        {
+            if (currentWeek < ProgressWeeks[next] || affection < ProgressAffection[next]
+                || !HasCompletedMajorChapter(job.npcName, next))
+                break;
+            level = next;
+        }
+        return level;
+    }
+
+    public static bool UnlockCharacterJobsForVisit(string characterName)
+    {
+        string characterId = AffectionManager.NormalizeCharacterName(characterName);
+        if (string.IsNullOrEmpty(characterId))
+            throw new System.ArgumentException("拜访解锁打工需要角色名。", nameof(characterName));
+        if (ConfigManager.Instance == null)
+            throw new System.InvalidOperationException("拜访解锁打工前需要加载角色打工配置。");
+
+        bool changed = false;
+        foreach (JobData job in ConfigManager.Instance.characterJobs)
+        {
+            if (AffectionManager.NormalizeCharacterName(job.npcName) != characterId)
+                continue;
+
+            string key = job.unlockDialogKeyword;
+            if (string.IsNullOrEmpty(key) || DialogKeywordDetector.IsKeywordUnlocked(key))
+                continue;
+
+            DialogKeywordDetector.SetKeywordUnlocked(key, true);
+            changed = true;
+        }
+        return changed;
+    }
+
     public void RefreshCurrentJobList()
     {
         if (isShowingCharacterJobs)
@@ -1223,15 +1286,14 @@ public class JobManager : MonoBehaviour
 
     public void Addjob(JobData jobTemplate)
     {
-        int requiredSlots = jobTemplate.apCost;
-        int availableSlots = 0;
-        
-        for (int i = 0; i < actjobs.Length; i++)
+        // 两种打工的点击和列表显示都按当前日程判定。
+        if (!CanJobBeTaken(jobTemplate))
         {
-            if (actjobs[i] == null) availableSlots++;
+            TipDialog.EnsureInstance();
+            TipDialog.Instance.Show();
+            return;
         }
-        
-        if (availableSlots < requiredSlots) return;
+        int requiredSlots = jobTemplate.apCost;
 
         JobData job = new JobData
         {
@@ -1243,6 +1305,7 @@ public class JobManager : MonoBehaviour
             rewards = jobTemplate.rewards,
             unlockWeek = jobTemplate.unlockWeek,
             Backbone = jobTemplate.Backbone,
+            favorIncrement = jobTemplate.favorIncrement,
             workEventIds = jobTemplate.workEventIds,
             imageName = jobTemplate.imageName,
             head = jobTemplate.head,
@@ -1256,41 +1319,11 @@ public class JobManager : MonoBehaviour
         
         job.instanceId = ++_instanceIdCounter;
         
-        int startSlot = FindFirstValidSlot(job);
-        if (startSlot < 0) return;
+        int startSlot = FindFirstValidSlot(jobTemplate);
         
-        int filledSlots = 0;
-        int slotIndex = startSlot;
-        while (slotIndex < actjobs.Length && filledSlots < requiredSlots)
-        {
-            if (actjobs[slotIndex] == null)
-            {
-                int dayIndex = slotIndex / 3;
-                bool hasEmptyJobInDay = false;
-                for (int j = dayIndex * 3; j < dayIndex * 3 + 3 && j < actjobs.Length; j++)
-                {
-                    if (actjobs[j] != null && actjobs[j].isEmpty)
-                    {
-                        hasEmptyJobInDay = true;
-                        break;
-                    }
-                }
-                
-                if (!hasEmptyJobInDay)
-                {
-                    actjobs[slotIndex] = job;
-                    filledSlots++;
-                }
-                else
-                {
-                    break;
-                }
-            }
-            slotIndex++;
-        }
-        
-        totalApUsed += job.apCost;
-        
+        for (int i = 0; i < requiredSlots; i++)
+            actjobs[startSlot + i] = job;
+
         if (job.cdVal > 0)
         {
             if (job.ischar)
@@ -1311,7 +1344,7 @@ public class JobManager : MonoBehaviour
         
         if (job.ischar) totalChar++;
 
-        RefreshTimeFromAp();
+        RefreshTimeFromSchedule();
         jobLogManager.updatelist(actjobs);
         updateUI();
     }
@@ -1319,7 +1352,7 @@ public class JobManager : MonoBehaviour
     public void Removejob(JobData job)
     {
         int targetInstanceId = job.instanceId;
-        int jobApCost = job.apCost;
+        bool removed = false;
         bool isCharJob = job.ischar;
         
         if (job.cannotBeRemoved) return;
@@ -1329,10 +1362,10 @@ public class JobManager : MonoBehaviour
             if (actjobs[i] != null && actjobs[i].instanceId == targetInstanceId)
             {
                 actjobs[i] = null;
+                removed = true;
             }
         }
-        
-        totalApUsed -= jobApCost;
+        if (!removed) return;
         
         if (job.cdVal > 0)
         {
@@ -1354,32 +1387,28 @@ public class JobManager : MonoBehaviour
         
         if (isCharJob) totalChar--;
         
-        RefreshTimeFromAp();
+        RefreshTimeFromSchedule();
         jobLogManager.updatelist(actjobs);
         updateUI();
     }
 
     public void ClearAllJobs()
     {
-        foreach (var job in actjobs)
-        {
-            if (job != null && job.curcd > 0 && job.cdVal > 0)
-                job.curcd = 0;
-        }
-
-        System.Array.Clear(actjobs, 0, actjobs.Length);
-        totalApUsed = 0;
-        totalChar = 0;
-
-        currentDay = (DayOfWeek)6;
-        currentTimeSlot = TimeSlot.Morning;
-
-        jobLogManager.updatelist(actjobs);
-        updateUI();
+        // 清空排班时保留本周已用于拜访的时段。
+        RemoveAllNonEmptyJobs();
     }
     #endregion
 
     #region 时间与行动力计算
+    // 每个非空格占用 1 AP，包括已拜访的时段。多时段工作的各格分别计入。
+    public void RefreshTimeFromSchedule()
+    {
+        totalApUsed = 0;
+        foreach (JobData slot in actjobs)
+            if (slot != null) totalApUsed++;
+        RefreshTimeFromAp();
+    }
+
     public void RefreshTimeFromAp()
     {
         int dayProgress = totalApUsed / 3;
@@ -1400,8 +1429,16 @@ public class JobManager : MonoBehaviour
     #endregion
 
     #region 打工确认对话框
+    private bool BlockWorkForXialunVisit()
+    {
+        if (!StoryDotManager.IsXialunFinalVisitRequired()) return false;
+        ShowBackboneTip(StoryDotManager.XialunVisitReminder);
+        return true;
+    }
+
     void ShowWorkConfirmDialog()
     {
+        if (BlockWorkForXialunVisit()) return;
         _confirmDialogMode = ConfirmDialogMode.WorkExecution;
         RestoreConfirmationButtonVisuals();
 
@@ -1488,6 +1525,8 @@ public class JobManager : MonoBehaviour
     #region 打工执行逻辑
     void gowork()
     {
+        // 确认后不再允许 Esc 取消已提交的排班。
+        isShow = false;
         totalReward = 0;
         _pendingBackboneDelta = 0;
         _pendingWorkEvents.Clear();
@@ -1534,6 +1573,7 @@ public class JobManager : MonoBehaviour
         }
 
         HashSet<int> processedInstanceIds = new HashSet<int>();
+        var startingAffection = new Dictionary<string, int>();
         
         foreach (var job in actjobs)
         {
@@ -1544,76 +1584,7 @@ public class JobManager : MonoBehaviour
                 
                 int executionCount = jobExecutionCounts[job.instanceId];
 
-                int reward = 0;
-                if (job.ischar)
-                {
-                    if (string.IsNullOrEmpty(job.npcName))
-                    {
-                        int safeLevel = Mathf.Clamp(0, 0, job.rewards.Length - 1);
-                        reward = job.rewards[safeLevel];
-                    }
-                    else
-                    {
-                        int affectionLevel = 0;
-                        int affection = 0;
-                        if (AffectionManager.Instance != null)
-                        {
-                            affectionLevel = AffectionManager.Instance.GetAffectionLevel(job.npcName);
-                            affection = AffectionManager.Instance.GetAffection(job.npcName);
-                        }
-                        else
-                        {
-                            Debug.LogWarning($"[JobManager] AffectionManager.Instance 为 null，无法获取 {job.npcName} 的好感度等级");
-                        }
-                        int safeLevel = Mathf.Clamp(affectionLevel, 0, job.rewards.Length - 1);
-                        reward = job.rewards[safeLevel];
-                        
-                        job.plannedAffectionLevel = affectionLevel;
-                        job.plannedAffection = affection;
-                        
-                        if (AffectionManager.Instance != null)
-                        {
-                            int baseAffectionDelta = 3 * executionCount;
-                            AffectionManager.Instance.AddAffection(job.npcName, baseAffectionDelta);
-                            RecordSettlementAffectionChange(job.npcName, baseAffectionDelta);
-                        }
-                        
-                        if (!performedCharJobs.Contains(job.npcName))
-                        {
-                            performedCharJobs.Add(job.npcName);
-                        }
-                    }
-                }
-                else
-                {
-                    string jobKey = job.name;
-                    
-                    if (job.name == "躺平")
-                    {
-                        reward = 0;
-                    }
-                    else
-                    {
-                        JobData originalJob = null;
-                        if (_allJobs.TryGetValue(job.name, out originalJob))
-                        {
-                            int safeLevel = Mathf.Clamp(originalJob.currentLevel, 0, originalJob.rewards.Length - 1);
-                            reward = originalJob.rewards[safeLevel];
-                            originalJob.exp += executionCount;
-                            while (originalJob.exp >= 6)
-                            {
-                                LevelUp(originalJob);
-                                originalJob.exp -= 6;
-                            }
-                        }
-                        else
-                        {
-                            int safeLevel = Mathf.Clamp(job.currentLevel, 0, job.rewards.Length - 1);
-                            reward = job.rewards[safeLevel];
-                        }
-                    }
-                }
-
+                int reward = SettleJobBaseReward(job, executionCount, startingAffection);
                 int jobRewardTotal = checked(GetFinalReward(reward) * executionCount);
                 totalReward = checked(totalReward + jobRewardTotal);
 
@@ -1811,11 +1782,11 @@ public class JobManager : MonoBehaviour
             _activeWorkEvent.workEvent.option1.text,
             _activeWorkEvent.workEvent.option2.text,
             showThirdChoice,
-            _activeWorkEvent.workEvent.option3.text);
+            showThirdChoice ? _activeWorkEvent.workEvent.option3.text : string.Empty);
         SetWorkEventChoiceTextPosition();
         confirmDialogText.text =
-            $"{_activeWorkEvent.workEvent.title}\n\n{_activeWorkEvent.workEvent.description}";
-        confirmDialogPanel.transform.localScale = Vector3.one * WorkEventDialogScale;
+            $"<size=32.1>{_activeWorkEvent.workEvent.title}</size>\n{_activeWorkEvent.workEvent.description}";
+        confirmDialogPanel.transform.localScale = Vector3.one;
         confirmDialogPanel.SetActive(true);
     }
 
@@ -1861,6 +1832,10 @@ public class JobManager : MonoBehaviour
 
     private bool IsActiveWorkEventThirdOptionAvailable()
     {
+        // 仅配置两项的事件不会创建 option3，显示与点击共用这一判断。
+        if (_activeWorkEvent.workEvent.option3 == null)
+            return false;
+
         return _activeWorkEvent.isCharacterWorkEvent
             ? IsCharacterThirdOptionAvailable(_activeWorkEvent.workEvent, _activeWorkEvent.affectionLevel)
             : IsThirdOptionAvailable(_activeWorkEvent.workEvent, _activeWorkEvent.proficiencyLevel);
@@ -1883,7 +1858,7 @@ public class JobManager : MonoBehaviour
                 {
                     string requirementName = _activeWorkEvent.isCharacterWorkEvent ? "好感度" : "熟练度";
                     throw new System.InvalidOperationException(
-                        $"打工“{_activeWorkEvent.jobName}”当前{requirementName}或骨气值不满足第三个选择项的显示条件。");
+                        $"打工“{_activeWorkEvent.jobName}”未配置选项三，或当前{requirementName}或骨气值不满足条件。");
                 }
 
                 option = _activeWorkEvent.workEvent.option3;
@@ -1952,13 +1927,13 @@ public class JobManager : MonoBehaviour
             effectDescriptions.Add($"报酬 {option.cashPercentage:+#;-#;0}%");
         if (option.backboneDelta != 0)
             effectDescriptions.Add($"骨气 {option.backboneDelta:+#;-#;0}");
-        if (_activeWorkEvent.isCharacterWorkEvent)
+        if (_activeWorkEvent.isCharacterWorkEvent && option.affectionDelta != 0)
             effectDescriptions.Add($"{_activeWorkEvent.npcName}好感 {option.affectionDelta:+#;-#;0}");
 
         confirmDialogText.text = effectDescriptions.Count > 0
             ? $"{option.resultDescription}\n\n{string.Join("\n", effectDescriptions)}"
             : option.resultDescription;
-        confirmDialogPanel.transform.localScale = Vector3.one * WorkEventDialogScale;
+        confirmDialogPanel.transform.localScale = Vector3.one;
         confirmDialogPanel.SetActive(true);
     }
 
@@ -2170,34 +2145,17 @@ public class JobManager : MonoBehaviour
             return;
         }
         
+        if (BlockWorkForXialunVisit()) return;
+
         _isFirstSwitchButCueShown = true;
         isShow = true;
-        workUI.SetActive(isShow);
-        
-        if (isShow)
-        {
-            if (workCGUI != null)
-            {
-                workCGUI.SetActive(false);
-            }
-            
-            _savedDay = currentDay;
-            _savedTimeSlot = currentTimeSlot;
-            _savedTotalApUsed = totalApUsed;
-            
-            StartCoroutine(ShowWorkUICoroutine());
-        }
-        else
-        {
-            RemoveAllNonEmptyJobs();
-            
-            currentDay = _savedDay;
-            currentTimeSlot = _savedTimeSlot;
-            totalApUsed = _savedTotalApUsed;
-            updateUI();
-        }
+        RefreshTimeFromSchedule();
+        workUI.SetActive(true);
+        if (workCGUI != null)
+            workCGUI.SetActive(false);
+        StartCoroutine(ShowWorkUICoroutine());
     }
-    
+
     private System.Collections.IEnumerator ShowWorkUICoroutine()
     {
         yield return null;
@@ -2250,24 +2208,10 @@ public class JobManager : MonoBehaviour
         isShow = false;
         
         RemoveAllNonEmptyJobs();
-        
-        currentDay = _savedDay;
-        currentTimeSlot = _savedTimeSlot;
-        totalApUsed = _savedTotalApUsed;
-        updateUI();
     }
 
     void RemoveAllNonEmptyJobs()
     {
-        int reservedAp = 0;
-        for (int i = 0; i < actjobs.Length; i++)
-        {
-            if (actjobs[i] != null && actjobs[i].isEmpty)
-            {
-                reservedAp++;
-            }
-        }
-        
         for (int i = 0; i < actjobs.Length; i++)
         {
             if (actjobs[i] != null && !actjobs[i].isEmpty)
@@ -2288,7 +2232,7 @@ public class JobManager : MonoBehaviour
         }
         
         totalChar = 0;
-        totalApUsed = reservedAp;
+        RefreshTimeFromSchedule();
         
         jobLogManager.updatelist(actjobs);
         updateUI();
@@ -2298,16 +2242,8 @@ public class JobManager : MonoBehaviour
     {
         if (ShowMapButton.instance != null)
         {
-            workUI.SetActive(false);
-            isShow = false;
-            
-            RemoveAllNonEmptyJobs();
-            
-            currentDay = _savedDay;
-            currentTimeSlot = _savedTimeSlot;
-            totalApUsed = _savedTotalApUsed;
-            updateUI();
-            
+            CloseWorkPanel();
+
             if (ShowMapButton.instance.isShow)
             {
                 ShowMapButton.instance.ShowMap();
@@ -2819,48 +2755,14 @@ public class JobManager : MonoBehaviour
     private int CalculateDayReward(int cellIndex)
     {
         int dayReward = 0;
-        int dayIndex = cellIndex;
-        
-        HashSet<int> countedInstanceIds = new HashSet<int>();
-        for (int slot = 0; slot < 3; slot++)
+        int first = cellIndex * 3;
+        for (int slot = first; slot < first + 3 && slot < actjobs.Length; slot++)
         {
-            int slotIndex = dayIndex * 3 + slot;
-            
-            if (slotIndex < actjobs.Length)
-            {
-                var job = actjobs[slotIndex];
-                if (job != null && !job.isEmpty && !countedInstanceIds.Contains(job.instanceId))
-                {
-                    countedInstanceIds.Add(job.instanceId);
-                    int reward = 0;
-                    if (job.ischar && !string.IsNullOrEmpty(job.npcName))
-                    {
-                        int affectionLevel = job.plannedAffectionLevel >= 0 
-                            ? job.plannedAffectionLevel 
-                            : (AffectionManager.Instance != null ? AffectionManager.Instance.GetAffectionLevel(job.npcName) : 0);
-                        int safeLevel = Mathf.Clamp(affectionLevel, 0, job.rewards.Length - 1);
-                        reward = job.rewards[safeLevel];
-                    }
-                    else
-                    {
-                        JobData originalJob = null;
-                        if (_allJobs.TryGetValue(job.name, out originalJob))
-                        {
-                            int safeLevel = Mathf.Clamp(originalJob.currentLevel, 0, originalJob.rewards.Length - 1);
-                            reward = originalJob.rewards[safeLevel];
-                        }
-                        else
-                        {
-                            int safeLevel = Mathf.Clamp(job.currentLevel, 0, job.rewards.Length - 1);
-                            reward = job.rewards[safeLevel];
-                        }
-                    }
-                    int finalReward = GetFinalReward(reward);
-                    dayReward += finalReward;
-                }
-            }
+            JobData job = actjobs[slot];
+            if (job == null || job.isEmpty) continue;
+            if (slot > 0 && actjobs[slot - 1]?.instanceId == job.instanceId) continue;
+            dayReward += GetFinalReward(job.rewards[job.currentLevel]);
         }
-        
         return dayReward;
     }
 
@@ -3022,6 +2924,9 @@ public class JobManager : MonoBehaviour
             jobDetailPanel.SetActive(false);
         }
 
+        // 切换列表会销毁另一页的 UI，周限次数必须按全部工作重置。
+        foreach (JobData job in _allJobs.Values) job.curcd = 0;
+        foreach (JobData job in _allcharJobs.Values) job.curcd = 0;
         JobListManager.Nextweek();
         jobLogManager.updatelist(actjobs);
         
@@ -3181,6 +3086,43 @@ public class JobManager : MonoBehaviour
     #endregion
 
     #region 打工升级与报酬
+    private int SettleJobBaseReward(JobData job, int executionCount, Dictionary<string, int> startingAffection)
+    {
+        if (job.name == "躺平") return 0;
+        if (job.ischar)
+        {
+            // 同一周内的多次打工按结算前的好感计价，好感奖励仍按次发放。
+            if (!startingAffection.TryGetValue(job.npcName, out int affection))
+            {
+                affection = AffectionManager.Instance.GetAffection(job.npcName);
+                startingAffection.Add(job.npcName, affection);
+            }
+            job.plannedAffection = affection;
+            job.currentLevel = GetCharacterJobLevel(job, affection);
+            job.plannedAffectionLevel = job.currentLevel;
+            int delta = job.favorIncrement * executionCount;
+            AffectionManager.Instance.AddAffection(job.npcName, delta);
+            RecordSettlementAffectionChange(job.npcName, delta);
+            if (!performedCharJobs.Contains(job.npcName))
+                performedCharJobs.Add(job.npcName);
+        }
+        else
+        {
+            JobData original = _allJobs[job.name];
+            job.currentLevel = original.currentLevel;
+            if (original.currentLevel < original.rewards.Length - 1)
+            {
+                original.exp += executionCount;
+                while (original.exp >= original.upgradeThreshold && original.currentLevel < original.rewards.Length - 1)
+                {
+                    original.exp -= original.upgradeThreshold;
+                    LevelUp(original);
+                }
+            }
+        }
+        return job.rewards[job.currentLevel];
+    }
+
     void LevelUp(JobData job)
     {
         int maxLevel = job.rewards.Length - 1;
@@ -3195,8 +3137,8 @@ public class JobManager : MonoBehaviour
     {
         int finalReward = currentLuck switch
         {
-            LuckType.吉 => Mathf.RoundToInt(baseReward * 1.2f),
-            LuckType.晦 => Mathf.RoundToInt(baseReward * 0.8f),
+            LuckType.吉 => Mathf.RoundToInt(baseReward * 115 / 100f),
+            LuckType.晦 => Mathf.RoundToInt(baseReward * 90 / 100f),
             _ => baseReward
         };
         Debug.Log($"[JobManager] GetFinalReward: 基础奖励={baseReward}, 运势={currentLuck}, 最终奖励={finalReward}");
@@ -3209,33 +3151,29 @@ public class JobManager : MonoBehaviour
     {
         if (jobDetailPanel == null) return;
 
-        // 角色打工使用好感度等级，普通打工使用currentLevel
-        int displayLevel;
-        int displayReward;
-        if (job.ischar && !string.IsNullOrEmpty(job.npcName))
-        {
-            displayLevel = AffectionManager.Instance != null 
-                ? AffectionManager.Instance.GetAffectionLevel(job.npcName) 
-                : 0;
-            int safeLevel = Mathf.Clamp(displayLevel, 0, job.rewards.Length - 1);
-            displayReward = job.rewards[safeLevel];
-        }
-        else
-        {
-            displayLevel = job.currentLevel;
-            displayReward = job.rewards[job.currentLevel];
-        }
-
+        int level = job.ischar
+            ? GetCharacterJobLevel(job, AffectionManager.Instance.GetAffection(job.npcName))
+            : job.currentLevel;
+        string progress = job.ischar ? $"进展：{level + 1}" : $"熟练度：{GetJobLevelName(level)}";
         jobDetailTitle.text = job.name;
-        jobDetailText.text = $"工时：{job.apCost}\n" +
-                            $"等级：{GetJobLevelName(displayLevel)}\n" +
-                            $"薪资：${displayReward}";
+        jobDetailText.text = $"工时：{job.apCost}\n{progress}\n报酬：$" + job.rewards[level];
 
+        string description = job.Description;
+        if (job.ischar)
+        {
+            description = job.npcName switch
+            {
+                "夏伦" => "去陪夏伦散散心吧",
+                "张海心" => "和海心一起写歌吧",
+                "陈玉澍" or "陈玉树" => "要去给陈姐干活吗……",
+                _ => job.Description
+            };
+        }
         if (jobDetailDescription != null)
         {
-            if (!string.IsNullOrEmpty(job.Description))
+            if (!string.IsNullOrEmpty(description))
             {
-                jobDetailDescription.text = job.Description;
+                jobDetailDescription.text = description;
                 jobDetailDescription.gameObject.SetActive(true);
             }
             else
@@ -3362,41 +3300,26 @@ public class JobManager : MonoBehaviour
 
     private string GetJobConditionText(JobData job)
     {
-        System.Text.StringBuilder conditions = new System.Text.StringBuilder();
-
         if (job.ischar)
-        {
-            conditions.AppendLine("仅能从白天开始");
-            conditions.Append("每周限3次");
-            return conditions.ToString().Trim();
-        }
+            return $"占用一整天\n三人共限{WeeklyCharacterJobLimit}次/周\n每次好感+{job.favorIncrement}";
 
-        switch (job.timeType)
+        string timing = job.timeType switch
         {
-            case TimeType.NightOnly:
-                conditions.AppendLine("仅能从晚上开始");
-                break;
-            case TimeType.DayOnly:
-                conditions.AppendLine("仅能从白天开始");
-                break;
-            case TimeType.SundayOnly:
-                conditions.AppendLine("仅周日可进行");
-                break;
-            case TimeType.MorningOnly:
-                conditions.AppendLine("仅能从上午开始");
-                break;
-            case TimeType.AfternoonOnly:
-                conditions.AppendLine("仅能从下午开始");
-                break;
-        }
-
-        if (job.cdVal > 0)
-        {
-            conditions.AppendLine($"每周限{job.cdVal}次");
-            conditions.Append("无法连续进行");
-        }
-
-        return conditions.ToString().Trim();
+            TimeType.AllDay => "全天可开始",
+            TimeType.MorningOnly => "仅上午开始",
+            TimeType.DayOnly => "上午或中午开始",
+            TimeType.SundayMorning => "仅周日上午",
+            TimeType.OddWeekMorning => "仅奇数周\n上午开始",
+            TimeType.EvenWeekMorning => "仅偶数周\n上午开始",
+            TimeType.MusicBarNight => "周四至周日\n仅限晚上",
+            TimeType.NightOnly => "仅限晚上",
+            TimeType.SundayOnly => "仅限周日",
+            TimeType.AfternoonOnly => "仅中午开始",
+            _ => throw new System.InvalidOperationException($"未知的打工时段：{job.timeType}")
+        };
+        if (job.cdVal > 0) timing += $"\n每周限{job.cdVal}次";
+        if (job.Backbone > 0) timing += $"\n骨气+{job.Backbone}";
+        return timing;
     }
 
     private string GetJobLevelName(int level)
@@ -3413,6 +3336,8 @@ public class JobManager : MonoBehaviour
     #endregion
 
     #region UI更新
+    internal bool OwnsWeekLabel(TextMeshProUGUI label) => label != null && label == weekText;
+
     void updateUI()
     {
         if (moneyText != null)
@@ -3483,138 +3408,38 @@ public class JobManager : MonoBehaviour
     #region 打工判断逻辑
     private int FindFirstValidSlot(JobData job)
     {
-        int requiredSlots = job.apCost;
-        int slotIndex = 0;
-        
-        while (slotIndex < actjobs.Length)
+        if (job.apCost < 1 || job.apCost > 3) return -1;
+        bool[] reservedDays = new bool[7];
+        for (int i = 0; i < actjobs.Length; i++)
+            if (actjobs[i] != null && actjobs[i].isEmpty)
+                reservedDays[i / 3] = true;
+
+        for (int start = 0; start + job.apCost <= actjobs.Length; start++)
         {
-            if (actjobs[slotIndex] == null)
-            {
-                int dayIndex = slotIndex / 3;
-                bool hasEmptyJobInDay = false;
-                for (int j = dayIndex * 3; j < dayIndex * 3 + 3 && j < actjobs.Length; j++)
-                {
-                    if (actjobs[j] != null && actjobs[j].isEmpty)
-                    {
-                        hasEmptyJobInDay = true;
-                        break;
-                    }
-                }
-                
-                if (hasEmptyJobInDay)
-                {
-                    slotIndex = (dayIndex + 1) * 3;
-                    continue;
-                }
-                
-                int dayProgress = slotIndex / 3;
-                int dayIndexInWeek = dayProgress % 7;
-                TimeSlot slotTime = (TimeSlot)(slotIndex % 3);
-                
-                bool timeMatch;
-                if (job.ischar)
-                {
-                    timeMatch = slotTime == TimeSlot.Morning;
-                }
-                else
-                {
-                    timeMatch = job.timeType switch
-                    {
-                        TimeType.AllDay => true,
-                        TimeType.DayOnly => slotTime is TimeSlot.Morning or TimeSlot.Afternoon,
-                        TimeType.NightOnly => slotTime == TimeSlot.Night,
-                        TimeType.SundayOnly => dayIndexInWeek == 0,
-                        TimeType.MorningOnly => slotTime == TimeSlot.Morning,
-                        TimeType.CharOnly => slotTime == TimeSlot.Morning,
-                        TimeType.AfternoonOnly => slotTime == TimeSlot.Afternoon,
-                        _ => true
-                    };
-                }
-                
-                if (!timeMatch)
-                {
-                    slotIndex++;
-                    continue;
-                }
-                
-                int availableSlots = 0;
-                for (int i = slotIndex; i < actjobs.Length && availableSlots < requiredSlots; i++)
-                {
-                    int checkDayIndex = i / 3;
-                    bool checkHasEmptyJob = false;
-                    for (int j = checkDayIndex * 3; j < checkDayIndex * 3 + 3 && j < actjobs.Length; j++)
-                    {
-                        if (actjobs[j] != null && actjobs[j].isEmpty)
-                        {
-                            checkHasEmptyJob = true;
-                            break;
-                        }
-                    }
-                    
-                    if (checkHasEmptyJob)
-                    {
-                        break;
-                    }
-                    
-                    if (actjobs[i] == null)
-                    {
-                        availableSlots++;
-                    }
-                    else
-                    {
-                        break;
-                    }
-                }
-                
-                if (availableSlots >= requiredSlots)
-                {
-                    return slotIndex;
-                }
-                
-                slotIndex++;
-            }
-            else
-            {
-                slotIndex++;
-            }
+            DayOfWeek weekday = (DayOfWeek)((start / 3 + 6) % 7);
+            if (!job.CanPerformAt(weekday, (TimeSlot)(start % 3), currentWeek)) continue;
+
+            int end = start + job.apCost;
+            int slot = start;
+            while (slot < end && actjobs[slot] == null && !reservedDays[slot / 3])
+                slot++;
+            if (slot == end) return start;
         }
-        
         return -1;
     }
-    
+
     public bool CanJobBeTaken(JobData job)
     {
-        int firstValidSlot = FindFirstValidSlot(job);
-        if (firstValidSlot < 0) return false;
-
         if (job.ischar)
         {
-            if (totalChar >= 3) return false;
-            if (!string.IsNullOrEmpty(job.unlockDialogKeyword))
-            {
-                if (!DialogKeywordDetector.IsKeywordUnlocked(job.unlockDialogKeyword))
-                {
-                    return false;
-                }
-            }
-            return true;
+            if (totalChar >= WeeklyCharacterJobLimit || currentWeek < job.unlockWeek) return false;
+            if (!string.IsNullOrEmpty(job.unlockDialogKeyword)
+                && !DialogKeywordDetector.IsKeywordUnlocked(job.unlockDialogKeyword)) return false;
         }
+        else if (!IsNormalJobUnlocked(job)) return false;
 
         if (job.cdVal > 0 && job.curcd >= job.cdVal) return false;
-
-        if (job.cdVal > 0 && job.timeType != TimeType.SundayOnly)
-        {
-            if (firstValidSlot > 0)
-            {
-                var prevJob = actjobs[firstValidSlot - 1];
-                if (prevJob != null && prevJob.name == job.name)
-                {
-                    return false;
-                }
-            }
-        }
-
-        return true;
+        return FindFirstValidSlot(job) >= 0;
     }
 
     public void UpdateSwitchButCueState()
@@ -3655,23 +3480,11 @@ public class JobManager : MonoBehaviour
     #endregion
 
     #region 运势逻辑
-    /// <summary>
-    /// 重置本周运势为默认值"平"
-    /// </summary>
+    // 每周只抽取一次，祈祷仅揭示结果。
     public void RandomWeekLuck()
     {
-        currentLuck = LuckType.平;
-        Debug.Log($"[JobManager] 本周运势已重置为默认值: {currentLuck}, 运势索引: {GetLuckIndex()}");
-    }
-
-    /// <summary>
-    /// 点击雕像后随机抽取运势（从吉、平、晦三个中随机）
-    /// </summary>
-    public void DrawLuckAfterPray()
-    {
-        System.Array lucks = System.Enum.GetValues(typeof(LuckType));
-        currentLuck = (LuckType)lucks.GetValue(Random.Range(0, lucks.Length));
-        Debug.Log($"[JobManager] 祈祷后抽取运势: {currentLuck}, 运势索引: {GetLuckIndex()}");
+        int roll = Random.Range(0, 100);
+        currentLuck = roll < 30 ? LuckType.吉 : roll < 70 ? LuckType.平 : LuckType.晦;
     }
 
     /// <summary>
@@ -3709,15 +3522,17 @@ public class JobManager : MonoBehaviour
     private IEnumerator ShowPrayTipCoroutine(System.Action onComplete)
     {
         luckText.text = "划过十字，你闭上眼，十指交扣，在圣母像前祷告。";
-        yield return new WaitForSeconds(2f);
-
-        // 点击雕像后随机抽取运势
-        DrawLuckAfterPray();
+        // 先等到下一帧，避免点击圣母像的同一次按下直接跳过祈祷词。
+        float revealAt = Time.time + 2f;
+        do
+        {
+            yield return null;
+        } while (Time.time < revealAt && !Input.GetMouseButtonDown(0));
 
         string luckDesc = currentLuck switch
         {
-            LuckType.吉 => "本周运势：大吉（报酬+20%）",
-            LuckType.晦 => "本周运势：晦气（报酬-20%）",
+            LuckType.吉 => "本周运势：大吉（报酬+15%）",
+            LuckType.晦 => "本周运势：晦气（报酬-10%）",
             _ => "本周运势：平（报酬不变）"
         };
 
@@ -3887,6 +3702,7 @@ public class JobManager : MonoBehaviour
         if (slotIndex >= 0 && slotIndex < actjobs.Length)
         {
             job.instanceId = instanceId;
+            _instanceIdCounter = Mathf.Max(_instanceIdCounter, instanceId);
             actjobs[slotIndex] = job;
         }
     }
@@ -3908,29 +3724,20 @@ public class JobManager : MonoBehaviour
     }
 
     /// <summary>
-    /// 同步保存的状态变量（供存档系统使用）
-    /// 防止关闭面板时恢复到错误的状态
-    /// </summary>
-    public void SyncSavedState()
-    {
-        _savedDay = currentDay;
-        _savedTimeSlot = currentTimeSlot;
-        _savedTotalApUsed = totalApUsed;
-    }
-
-    /// <summary>
     /// 重新计算角色打工计数器（供存档系统使用）
     /// 因为 SetActJob 不会更新 totalChar，需要在恢复槽位后调用
     /// </summary>
     public void RecalculateTotalChar()
     {
+        // 同一份工作会出现在多个时段，读档后按实例计次。
         totalChar = 0;
-        foreach (var job in actjobs)
+        foreach (JobData job in _allJobs.Values) job.curcd = 0;
+        var counted = new HashSet<int>();
+        foreach (JobData job in actjobs)
         {
-            if (job != null && job.ischar)
-            {
-                totalChar++;
-            }
+            if (job == null || job.isEmpty || !counted.Add(job.instanceId)) continue;
+            if (job.ischar) totalChar++;
+            else if (job.cdVal > 0) _allJobs[job.name].curcd++;
         }
         Debug.Log($"[JobManager] 重新计算 totalChar={totalChar}");
     }

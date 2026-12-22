@@ -18,7 +18,6 @@ public class JobListItem : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
     public JobData job;
     private int jobCD;
     private int jobLevel;
-    bool iscan = true;
     private GameObject cueObject;
 
     private void Start()
@@ -68,20 +67,6 @@ public class JobListItem : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
             JobManager.Instance.UpdateSwitchButCueState();
         }
         
-        if (JobManager.Instance.totalApUsed + job.apCost > 21)
-        {
-            TipDialog.EnsureInstance();
-            TipDialog.Instance.Show();
-            return;
-        }
-
-        if (!iscan)
-        {
-            TipDialog.EnsureInstance();
-            TipDialog.Instance.Show();
-            return;
-        }
-
         JobManager.Instance.Addjob(job);
         JobListManager.Instance.RefreshAll();
     }
@@ -94,10 +79,10 @@ public class JobListItem : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
             return;
         }
 
-        iscan = JobManager.Instance.CanJobBeTaken(job);
+        bool canTake = JobManager.Instance.CanJobBeTaken(job);
         var image = GetComponent<Image>();
 
-        if (!iscan)
+        if (!canTake)
         {
             image.color = new Color(0.819f, 0.878f, 0.957f, 1f); // D1E0F4
         }
