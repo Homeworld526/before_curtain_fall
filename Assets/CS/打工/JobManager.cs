@@ -15,6 +15,7 @@ public class JobManager : MonoBehaviour
     private const float WorkEventResultTextVerticalOffset = -12f;
     private const int WeeklyCharacterJobLimit = 3;
     private const int WeeklyCgCount = 3;
+    public const string LyingFlatJobName = "躺平";
 
     #region 单例
     public static JobManager Instance { get; private set; }
@@ -45,7 +46,6 @@ public class JobManager : MonoBehaviour
     private List<string> performedCharJobs = new List<string>(); // 记录本周执行的角色打工
     private readonly Dictionary<string, int> settlementAffectionDeltas = new Dictionary<string, int>();
     private readonly List<string> settlementAffectionCharacters = new List<string>();
-    private JobData _lyingFlatJob; // 躺平打工数据缓存
 
     private struct PendingWorkEvent
     {
@@ -85,6 +85,7 @@ public class JobManager : MonoBehaviour
     private readonly Queue<PendingWorkEvent> _pendingWorkEvents = new Queue<PendingWorkEvent>();
     private int _pendingBackboneDelta;
     private bool _settlementApplied;
+    public bool IsWorkSequenceInProgress { get; private set; }
     private ConfirmDialogMode _confirmDialogMode;
     private PendingWorkEvent _activeWorkEvent;
     private bool _isWaitingForActiveWorkEvent;
@@ -1525,6 +1526,8 @@ public class JobManager : MonoBehaviour
     #region 打工执行逻辑
     void gowork()
     {
+        // 从开始演出到 FinishWork 完成结算之间，运行态不是一份可恢复的存档快照。
+        IsWorkSequenceInProgress = true;
         // 确认后不再允许 Esc 取消已提交的排班。
         isShow = false;
         totalReward = 0;
@@ -1995,29 +1998,34 @@ public class JobManager : MonoBehaviour
         {
             if (actjobs[i] == null)
             {
-                JobData lyingFlatJob = new JobData
-                {
-                    name = "躺平",
-                    ischar = false,
-                    apCost = 1,
-                    timeType = TimeType.AllDay,
-                    cdVal = 0,
-                    rewards = new int[] { 0, 0, 0, 0 },
-                    unlockWeek = 0,
-                    imageName = "躺平",
-                    head = "",
-                    BG = "",
-                    npcName = "",
-                    Refs = new string[] { "报复性地每天睡满12个小时……", "听着喜欢的音乐剧磁带，时间过得很快。", "文学是逃避现实的最佳去处……" },
-                    currentLevel = 0,
-                    exp = 0,
-                    curcd = 0
-                };
-
+                JobData lyingFlatJob = CreateLyingFlatJob();
                 lyingFlatJob.instanceId = ++_instanceIdCounter;
                 actjobs[i] = lyingFlatJob;
             }
         }
+    }
+
+    // 躺平不通过工作列表加入，运行时和读档恢复必须共用同一份定义。
+    internal JobData CreateLyingFlatJob()
+    {
+        return new JobData
+        {
+            name = LyingFlatJobName,
+            ischar = false,
+            apCost = 1,
+            timeType = TimeType.AllDay,
+            cdVal = 0,
+            rewards = new int[] { 0, 0, 0, 0 },
+            unlockWeek = 0,
+            imageName = LyingFlatJobName,
+            head = "",
+            BG = "",
+            npcName = "",
+            Refs = new string[] { "报复性地每天睡满12个小时……", "听着喜欢的音乐剧磁带，时间过得很快。", "文学是逃避现实的最佳去处……" },
+            currentLevel = 0,
+            exp = 0,
+            curcd = 0
+        };
     }
 
     private void SelectWeeklyCgs()
@@ -2699,7 +2707,7 @@ public class JobManager : MonoBehaviour
         }
 
         JobData job = GetRandomNormalJobForDay(dayIndex);
-        string imageName = job != null ? job.imageName : "躺平";
+        string imageName = job != null ? job.imageName : LyingFlatJobName;
         int randomIndex = GetLuckIndex();
         string cgPath = $"{WorkCgResourceDirectory}/打工cg-{imageName}-{randomIndex}";
         Sprite sprite = Resources.Load<Sprite>(cgPath);
@@ -2725,7 +2733,7 @@ public class JobManager : MonoBehaviour
                 break;
 
             JobData job = actjobs[slotIndex];
-            if (job != null && !job.isEmpty && !job.ischar && job.name != "躺平"
+            if (job != null && !job.isEmpty && !job.ischar && job.name != LyingFlatJobName
                 && !string.IsNullOrWhiteSpace(job.imageName))
             {
                 jobs.Add(job);
@@ -2945,6 +2953,8 @@ public class JobManager : MonoBehaviour
         // 周数变化，刷新感叹号状态
         if (StoryDotManager.Instance != null)
             StoryDotManager.Instance.NotifyStateChanged();
+
+        IsWorkSequenceInProgress = false;
     }
     #endregion
 
@@ -3088,7 +3098,7 @@ public class JobManager : MonoBehaviour
     #region 打工升级与报酬
     private int SettleJobBaseReward(JobData job, int executionCount, Dictionary<string, int> startingAffection)
     {
-        if (job.name == "躺平") return 0;
+        if (job.name == LyingFlatJobName) return 0;
         if (job.ischar)
         {
             // 同一周内的多次打工按结算前的好感计价，好感奖励仍按次发放。

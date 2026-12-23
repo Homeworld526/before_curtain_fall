@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using GameSystem;
@@ -83,6 +84,12 @@ public class jobLogManager : MonoBehaviour
                 else
                 {
                     int slots = job.apCost;
+                    if (slots <= 0)
+                    {
+                        throw new InvalidOperationException(
+                            $"[jobLogManager] 无法显示工作“{job.name}”：apCost={slots} 无效（槽位 {i}/{jobs.Length}）。");
+                    }
+
                     for (int j = 0; j < slots && i < jobs.Length; j++)
                     {
                         if (normalJobLogItems.Count > 0)

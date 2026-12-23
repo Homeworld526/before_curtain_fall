@@ -319,6 +319,12 @@ public class SaveSystem : SingleCase<SaveSystem>
             onComplete?.Invoke(false, slotIndex);
             return;
         }
+        if (IsWorkSequenceInProgress)
+        {
+            Debug.LogWarning("[SaveSystem] 打工演出尚未结算完成，已阻止存档。");
+            onComplete?.Invoke(false, slotIndex);
+            return;
+        }
 
         saveRoutine = StartCoroutine(SaveGameCoroutine(slotIndex, onComplete));
     }
@@ -340,12 +346,26 @@ public class SaveSystem : SingleCase<SaveSystem>
             onComplete?.Invoke(false, slotIndex);
             yield break;
         }
+        if (IsWorkSequenceInProgress)
+        {
+            Debug.LogWarning("[SaveSystem] 打工演出尚未结算完成，已阻止存档。");
+            saveRoutine = null;
+            onComplete?.Invoke(false, slotIndex);
+            yield break;
+        }
 
         yield return new WaitUntil(() => !WaitForSaveBlockToClear &&
             (DialogVisual.Instance == null || !DialogVisual.Instance.ForceNoClickSkip));
         if (!CanSaveInCurrentScene)
         {
             Debug.LogWarning("[SaveSystem] 等待截图期间已离开游戏主场景，已取消存档。");
+            saveRoutine = null;
+            onComplete?.Invoke(false, slotIndex);
+            yield break;
+        }
+        if (IsWorkSequenceInProgress)
+        {
+            Debug.LogWarning("[SaveSystem] 等待截图期间开始了打工演出，已取消存档。");
             saveRoutine = null;
             onComplete?.Invoke(false, slotIndex);
             yield break;
@@ -383,6 +403,13 @@ public class SaveSystem : SingleCase<SaveSystem>
         if (!CanSaveInCurrentScene)
         {
             Debug.LogWarning("[SaveSystem] 截图完成时已离开游戏主场景，已取消存档。");
+            saveRoutine = null;
+            onComplete?.Invoke(false, slotIndex);
+            yield break;
+        }
+        if (IsWorkSequenceInProgress)
+        {
+            Debug.LogWarning("[SaveSystem] 截图期间开始了打工演出，已取消存档。");
             saveRoutine = null;
             onComplete?.Invoke(false, slotIndex);
             yield break;
@@ -1526,6 +1553,11 @@ public class SaveSystem : SingleCase<SaveSystem>
                     instanceId = slotData.instanceId
                 };
             }
+            else if (slotData.jobName == JobManager.LyingFlatJobName)
+            {
+                // 躺平不来自工作列表，必须使用与 gowork 相同的运行时定义（apCost=1）。
+                jobTemplate = JobManager.Instance.CreateLyingFlatJob();
+            }
             else if (slotData.isChar)
             {
                 if (JobManager.Instance._allcharJobs.TryGetValue(slotData.jobName, out JobData original))
@@ -1640,6 +1672,9 @@ public class SaveSystem : SingleCase<SaveSystem>
 
     /// <summary>只有进入游戏主场景后才允许保存，主界面等场景的存档界面只能读档。</summary>
     public static bool CanSaveInCurrentScene => SceneManager.GetActiveScene().name == "SampleScene";
+
+    private static bool IsWorkSequenceInProgress =>
+        JobManager.Instance != null && JobManager.Instance.IsWorkSequenceInProgress;
 
     private void CollectDialogStatsData()
     {

@@ -64,7 +64,7 @@ public class JobListManager : MonoBehaviour
         
         foreach (var jobData in _allJobs)
         {
-            if (jobData.Key == "躺平")
+            if (jobData.Key == JobManager.LyingFlatJobName)
             {
                 continue;
             }
@@ -198,7 +198,7 @@ public class JobListManager : MonoBehaviour
         
         foreach (var job in JobManager.Instance._allJobs.Values)
         {
-            if (job != null && job.name != "躺平" && IsJobUnlockedByDialog(job) && !job.hasClickedCue)
+            if (job != null && job.name != JobManager.LyingFlatJobName && IsJobUnlockedByDialog(job) && !job.hasClickedCue)
             {
                 return true;
             }

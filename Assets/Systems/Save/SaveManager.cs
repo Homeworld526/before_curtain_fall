@@ -72,6 +72,11 @@ public class SaveManager: SingleCase<SaveManager>
             Debug.LogWarning("[SaveManager] 主界面只能读档，已阻止进入存档流程。");
             return;
         }
+        if (JobManager.Instance != null && JobManager.Instance.IsWorkSequenceInProgress)
+        {
+            Debug.LogWarning("[SaveManager] 打工演出尚未结算完成，已阻止进入存档流程。");
+            return;
+        }
 
         ShowConfirmDialog("确认保存？", () => PerformSave(saveSlot));
     }
