@@ -154,6 +154,8 @@ public class DialogTree
         currentIndex = startIndex;
     }
 
+    public int Count => tree.Count;
+
     public int GetGmSkipTargetPosition(out bool stopsBeforeChoice)
     {
         if (tree.Count == 0)

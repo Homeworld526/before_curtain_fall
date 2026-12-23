@@ -1326,6 +1326,15 @@ private IEnumerator UpdateOpponentPicAsync(DialogNode tmp, bool instant = false)
 
     public void StartDialog(int startIndex)
     {
+        if (startIndex < 0 || startIndex >= tree.Count)
+        {
+            string sheetName = IsPreviewMode ? previewFileName : (dialogFile != null ? dialogFile.name : "");
+            throw new System.ArgumentOutOfRangeException(
+                nameof(startIndex),
+                startIndex,
+                $"剧情表“{sheetName}”的起始行下标无效，共 {tree.Count} 个节点。");
+        }
+
         ResetTitlePresentation();
         _artNotice.Clear();
         ClearDisplayedText();

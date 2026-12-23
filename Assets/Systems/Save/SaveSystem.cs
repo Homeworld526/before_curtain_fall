@@ -1000,7 +1000,8 @@ public class SaveSystem : SingleCase<SaveSystem>
         if (DialogVisual.Instance != null)
         {
             currentSaveData.PlayerData.isInDialog = DialogVisual.Instance.gameObject.activeInHierarchy;
-            currentSaveData.PlayerData.dialogLine = DialogVisual.Instance.GetType() == DialogType.Choice ? DialogVisual.Instance.currentIndex - 1 : DialogVisual.Instance.currentIndex;
+            // DialogVisual.currentIndex 是 CSV 的 1 基节点 ID，存档恢复使用 0 基树下标。
+            currentSaveData.PlayerData.dialogLine = DialogVisual.Instance.currentIndex - 1;
             currentSaveData.PlayerData.dialogStartLine = DialogVisual.Instance.startIndex;
         }
         else
