@@ -12,6 +12,14 @@ public class TitleTracker : MonoBehaviour
 
     private Coroutine swapr;
     
+    public void ResetTitle()
+    {
+        StopAllCoroutines();
+        swapr = null;
+        text.text = string.Empty;
+        text.alpha = 1f;
+    }
+
     private void Update()
     {
         if (group.alpha > 0f)

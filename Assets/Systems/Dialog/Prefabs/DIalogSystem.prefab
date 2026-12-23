@@ -5940,6 +5940,21 @@ MonoBehaviour:
   - {fileID: 4900000, guid: d1c9e79638464cf9a57ea8e926312d31, type: 3}
   - {fileID: 4900000, guid: 3a972f3f7e3e45e3a985b6e4a325ddb7, type: 3}
   - {fileID: 4900000, guid: 78aa4109a511144449b1d68769236181, type: 3}
+  - {fileID: 4900000, guid: 434a51cb4e8741ec912e18bdb51a51d9, type: 3}
+  - {fileID: 4900000, guid: 73d84939211a42fa83850b903f3046c0, type: 3}
+  - {fileID: 4900000, guid: d23712b34e44492b98686c193e0c5f7b, type: 3}
+  - {fileID: 4900000, guid: 26623efb00ed4d3388ce60c8637017d6, type: 3}
+  - {fileID: 4900000, guid: f346d21f98004d31bfd26a1858262f02, type: 3}
+  - {fileID: 4900000, guid: ef34ae07cac5518abe02c67565d09ec9, type: 3}
+  - {fileID: 4900000, guid: 19dab2023e1a5e56a8a25521328a4a72, type: 3}
+  - {fileID: 4900000, guid: b636408ab31d5cb4944ba1b1f54dba18, type: 3}
+  - {fileID: 4900000, guid: 745eecbb2e945dd2873744246f1e1604, type: 3}
+  - {fileID: 4900000, guid: 1f8f7c9aadb659bc9fa963f53a2122da, type: 3}
+  - {fileID: 4900000, guid: a356cd94093f5b68961cafb65f9bc7c4, type: 3}
+  - {fileID: 4900000, guid: 46c62ae88ba048fbb3805a5b779da1dc, type: 3}
+  - {fileID: 4900000, guid: a0a7b57d668441dbbe8033fc4ab228f9, type: 3}
+  - {fileID: 4900000, guid: c76ca13d290a4644b8ee0ef828616f54, type: 3}
+  - {fileID: 4900000, guid: d908921434474ea4b9f999041e92d907, type: 3}
   hosts:
   - {fileID: 7132004764739175536}
   - {fileID: 7132004764739175536}
@@ -5956,7 +5971,22 @@ MonoBehaviour:
   - {fileID: 7132004764739175536}
   - {fileID: 7132004764739175536}
   - {fileID: 7132004764739175536}
-  isMiddle: 000001000000000000010101000000
+  - {fileID: 7132004764739175536}
+  - {fileID: 7132004764739175536}
+  - {fileID: 7132004764739175536}
+  - {fileID: 7132004764739175536}
+  - {fileID: 7132004764739175536}
+  - {fileID: 7132004764739175536}
+  - {fileID: 7132004764739175536}
+  - {fileID: 7132004764739175536}
+  - {fileID: 7132004764739175536}
+  - {fileID: 7132004764739175536}
+  - {fileID: 7132004764739175536}
+  - {fileID: 7132004764739175536}
+  - {fileID: 7132004764739175536}
+  - {fileID: 7132004764739175536}
+  - {fileID: 7132004764739175536}
+  isMiddle: 000001000000000000010101000000010101010101010101010100000000
   player: {fileID: 0}
   statData: {fileID: 11400000, guid: 0cafc7e542a83d94c84632cbd26dfb03, type: 2}
   smallTalkPrefab: {fileID: 0}

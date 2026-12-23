@@ -44,8 +44,16 @@ public class DialogVisual : SingleCase<DialogVisual>
     public bool IsPreviewScene => previewOnly;
     public bool PreviewInputEnabled { get; set; }
 
+    private readonly DialogArtNotice _artNotice = new DialogArtNotice();
+
+    private void LateUpdate()
+    {
+        _artNotice.Refresh(this);
+    }
+
     private void OnDisable()
     {
+        _artNotice.Clear();
         ResetAutoPlay();
         CG.sprite = LoadSprite(DialogCGResources.GetPath("黑屏"));
         ClearDisplayedText();
@@ -843,7 +851,13 @@ private IEnumerator UpdateOpponentPicAsync(DialogNode tmp, bool instant = false)
 
         bool spriteChanged = scenePic != null && Background.sprite != null && scenePic.name != Background.sprite.name;
 
-        if (tmp.command.Contains("场景弹窗"))
+        if (scenePic == null && !string.IsNullOrEmpty(scenePicPath))
+        {
+            _artNotice.MissingScene(tmp, scene);
+            _artNotice.Refresh(this);
+            yield break;
+        }
+        if (tmp.command.Contains("场景弹窗") && scenePic != null)
         {
             bgSwaper?.PicChange(scenePic, 0.5f);
         }
@@ -914,6 +928,8 @@ private IEnumerator UpdateOpponentPicAsync(DialogNode tmp, bool instant = false)
             yield return StartCoroutine(LoadSpriteAsync(nextScenePicPath, s => nextScenePic = s));
             if (nextScenePic == null)
             {
+                _artNotice.MissingScene(tmp, nextDialog.scene);
+                _artNotice.Refresh(this);
                 Debug.LogError($"[DialogVisual] 自动转场的下一背景不存在：Resources/{nextScenePicPath} (dialog ID {tmp.index})");
                 yield break;
             }
@@ -1032,6 +1048,9 @@ private IEnumerator UpdateOpponentPicAsync(DialogNode tmp, bool instant = false)
                 }
                 else
                 {
+                    _artNotice.MissingCG(tmp);
+                    _artNotice.Refresh(this);
+                    CG.GetComponent<PicSwaper>().PicHideImmediate();
                     Debug.LogError($"[DialogVisual] CG not found at Resources/{cgPath} (dialog ID {tmp.index}, CG {tmp.cg})");
                 }
             }
@@ -1097,7 +1116,7 @@ private IEnumerator UpdateOpponentPicAsync(DialogNode tmp, bool instant = false)
         // ContentTracker 的“结局开始”发生在图片异步更新之前；图片处理完成后
         // 再同步一次，让结局阅读层跟随当前真正显示的 CG/背景，而不是旧背景。
         if (ending.IsRunning())
-            ending.SyncBackground(!isAutoTransition && HasCG(tmp) ? CG.sprite : Background.sprite);
+            ending.SyncBackground(!isAutoTransition && HasCG(tmp) && !_artNotice.CGLoadFailed ? CG.sprite : Background.sprite);
         _picProcessCor = null;
     }
 
@@ -1136,6 +1155,8 @@ private IEnumerator UpdateOpponentPicAsync(DialogNode tmp, bool instant = false)
             EndDialog();
             return;
         }
+        _artNotice.BeginLine(IsPreviewMode ? previewFileName : dialogFile.name, tmp, GetBackgroundScene(tmp));
+        _artNotice.Refresh(this);
         _shakeEffect.ResetEffect();
         MarkLastLineAsRead();
         _lastShownDialogIndex = tmp.index;
@@ -1242,7 +1263,11 @@ private IEnumerator UpdateOpponentPicAsync(DialogNode tmp, bool instant = false)
             int index = i;
             choiceList.Add(ins.GetComponent<Button>());
             if (requirementsMet)
-                choiceList.Last().onClick.AddListener(() => OnButtonClick(index));
+                choiceList.Last().onClick.AddListener(() =>
+                {
+                    OnButtonClick(index);
+                    clickDelay++;
+                });
             else
                 choiceList.Last().onClick.AddListener(() => OnLockedChoiceClick(index));
 
@@ -1266,7 +1291,6 @@ private IEnumerator UpdateOpponentPicAsync(DialogNode tmp, bool instant = false)
             choiceList[i].onClick.RemoveAllListeners();
             Destroy(choiceList[i].gameObject);
         }
-        clickDelay++;
     }
 
     void OnLockedChoiceClick(int index)
@@ -1293,14 +1317,22 @@ private IEnumerator UpdateOpponentPicAsync(DialogNode tmp, bool instant = false)
     public int debugstart;
     private int _lastShownDialogIndex = -1;
 
+    // GM 跳段可能越过“内容渐出”。标题层与对话框共用画布，换段时先还原，再执行目标行指令。
+    private void ResetTitlePresentation()
+    {
+        foreach (var title in transform.root.GetComponentsInChildren<ForcePlayEffect>(true))
+            title.ResetEffect();
+    }
+
     public void StartDialog(int startIndex)
     {
+        ResetTitlePresentation();
+        _artNotice.Clear();
         ClearDisplayedText();
         _autoTransitionScenes.Clear();
         _autoTransitionProcessedIndex = -1;
         ClearSpriteCache();
         _lastShownDialogIndex = -1;
-        currentType = DialogType.Normal;
         startLine = startIndex;
         for (int i = 0; i < choiceList.Count; i++)
         {
@@ -1317,7 +1349,12 @@ private IEnumerator UpdateOpponentPicAsync(DialogNode tmp, bool instant = false)
         }
         if (index_debug) tree.StartTree(debugstart);
         else tree.StartTree(startIndex);
-        StartCoroutine(LateAction(Visualize));
+        // GM 跳转或读档可能直接落在选项提示行，此时不会经过 Proceed()。
+        currentType = GetType();
+        if (currentType == DialogType.Choice)
+            StartCoroutine(LateAction(Visualize_Choice));
+        else
+            StartCoroutine(LateAction(Visualize));
         
         monitoringMouse = true;
     }
@@ -1336,8 +1373,10 @@ private IEnumerator UpdateOpponentPicAsync(DialogNode tmp, bool instant = false)
     {
         if (previewOnly && !IsPreviewMode) return;
         if (_endingDialog) return;
+        _artNotice.Clear();
         _endingDialog = true;
         ResetAutoPlay();
+        ResetTitlePresentation();
 
         MarkLastLineAsRead();
         // Preview completion returns to the editor without invoking gameplay events.
@@ -1758,6 +1797,7 @@ private IEnumerator UpdateOpponentPicAsync(DialogNode tmp, bool instant = false)
     public void StopPreview()
     {
         if (!IsPreviewMode) return;
+        _artNotice.Clear();
 
         _shakeEffect.ResetEffect();
         StopAllCoroutines();

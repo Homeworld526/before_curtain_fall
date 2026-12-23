@@ -124,6 +124,16 @@ public class DialogList : SingleCase<DialogList>
     public bool CheckMonitor(string name, int value)
     {
         string monitorName = name.Trim();
+        bool requireCleared = monitorName.EndsWith("已通关", System.StringComparison.Ordinal);
+        if (requireCleared || monitorName.EndsWith("未通关", System.StringComparison.Ordinal))
+        {
+            string character = monitorName.Substring(0, monitorName.Length - 3);
+            bool cleared = visual.IsPreviewScene
+                ? statData.GetInt(character + "已通关", 0) >= value
+                : JobManager.HasCompletedMajorChapter(character, value);
+            return cleared == requireCleared;
+        }
+
         if (monitorName == BackboneAtLeastMonitor)
             return BackboneSystem.IsAtLeast(value);
 
@@ -132,6 +142,15 @@ public class DialogList : SingleCase<DialogList>
 
         if (monitorName == BackboneAboveMonitor)
             return BackboneSystem.CurrentValue > value;
+
+        // 剧情记录只保存最近一次变动量。正式游玩时用角色当前好感，预览仍用预览数值。
+        if (monitorName == "夏伦好感度" && !visual.IsPreviewScene)
+        {
+            if (AffectionManager.Instance == null)
+                throw new System.InvalidOperationException("夏伦好感度条件需要活动的 AffectionManager 实例。");
+
+            return AffectionManager.Instance.GetAffection("夏伦") >= value;
+        }
 
         if (monitorName == CashAtLeastMonitor)
         {

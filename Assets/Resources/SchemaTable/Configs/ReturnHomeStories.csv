@@ -1,4 +1,8 @@
 id,优先级,触发类型,触发索引,条件一类型,条件一数值,条件一比较类型,条件二类型,条件二数值,条件二比较类型,条件三类型,条件三数值,条件三比较类型,条件四类型,条件四数值,条件四比较类型,条件五类型,条件五数值,条件五比较类型
 NoMoneyEnding,1100,1,ZeroMoneyEnding,Money,0,2,,,,,,,,,,,,
 ZeroBackboneEnding,1000,1,ZeroBackboneEnding,Backbone,0,2,,,,,,,,,,,,
+MainStory1,1000,3,主角主线1UTF,Week,4,1,Week,4,2,,,,,,,,,
+MainStory2,1000,3,主角主线2UTF,Week,8,1,Week,8,2,,,,,,,,,
+MainBirthday,1000,3,主角生日章UTF,Week,11,1,Week,11,2,,,,,,,,,
+MainStory3,1000,3,主角主线3UTF,Week,12,1,Week,12,2,,,,,,,,,
 testStory,1000,2,测试触发剧情,Week,2,1,,,,,,,,,,,,

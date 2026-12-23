@@ -22,7 +22,6 @@ public class CharacterJobListItem : MonoBehaviour, IPointerEnterHandler
     public JobData job;
     private int jobCD;
     private int jobLevel;
-    bool iscan = true;
     private static Dictionary<string, Sprite> _spriteDict;
     private GameObject cueObject;
 
@@ -122,20 +121,6 @@ public class CharacterJobListItem : MonoBehaviour, IPointerEnterHandler
             JobManager.Instance.UpdateSwitchButCueState();
         }
         
-        if (JobManager.Instance.totalApUsed + job.apCost > 21)
-        {
-            TipDialog.EnsureInstance();
-            TipDialog.Instance.Show();
-            return;
-        }
-
-        if (!iscan)
-        {
-            TipDialog.EnsureInstance();
-            TipDialog.Instance.Show();
-            return;
-        }
-
         JobManager.Instance.Addjob(job);
         JobListManager.Instance.RefreshAll();
     }
@@ -148,7 +133,7 @@ public class CharacterJobListItem : MonoBehaviour, IPointerEnterHandler
             return;
         }
 
-        iscan = JobManager.Instance.CanJobBeTaken(job);
+        bool canTake = JobManager.Instance.CanJobBeTaken(job);
         
         if (cueObject == null)
         {
@@ -171,7 +156,7 @@ public class CharacterJobListItem : MonoBehaviour, IPointerEnterHandler
             Debug.LogWarning($"[CharacterJobListItem.UpdateDisplay] {job.name} cueObject为空");
         }
         
-        if (!iscan)
+        if (!canTake)
         {
             itemImage.color = new Color(0.819f, 0.878f, 0.957f, 1f); // D1E0F4
         }
@@ -189,19 +174,17 @@ public class CharacterJobListItem : MonoBehaviour, IPointerEnterHandler
 
         jobName.text = job.name;
         
-        // 角色打工的报酬基于好感度等级，而不是currentLevel
-        int affectionLevel = AffectionManager.Instance.GetAffectionLevel(job.npcName);
-        int safeLevel = Mathf.Clamp(affectionLevel, 0, job.rewards.Length - 1);
-        jobPrice.text = "报酬：$<color=#912710>" + job.rewards[safeLevel] + "</color>";
-        
+        // 报酬与左侧详情、实际结算共用进展条件。
         int favorValue = AffectionManager.Instance.GetAffection(job.npcName);
-        favorText.text = "好感：<color=#912710>" + favorValue + "</color>";
+        int progress = JobManager.Instance.GetCharacterJobLevel(job, favorValue);
+        jobPrice.text = "报酬：$<color=#912710>" + job.rewards[progress] + "</color>";
+
+        favorText.text = $"好感：<color=#912710>{job.favorIncrement:+0;-0;0}</color>";
         favorValueText.text = favorValue.ToString();
 
-        // 更新等级文本（角色打工使用好感度等级）
         if (levelText != null)
         {
-            levelText.text = "等级：" + GetJobLevelName(affectionLevel);
+            levelText.text = $"进展：{progress + 1}";
         }
 
         if (!string.IsNullOrEmpty(job.BG_2))
@@ -282,18 +265,6 @@ public class CharacterJobListItem : MonoBehaviour, IPointerEnterHandler
                 _spriteDict.Add(sprite.name, sprite);
             }
         }
-    }
-
-    private string GetJobLevelName(int level)
-    {
-        return level switch
-        {
-            0 => "新手",
-            1 => "熟手",
-            2 => "老手",
-            3 => "大师",
-            _ => "未知等级"
-        };
     }
 
     /// <summary>

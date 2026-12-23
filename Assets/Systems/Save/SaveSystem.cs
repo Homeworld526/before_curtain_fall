@@ -109,6 +109,7 @@ public class CompleteSaveData
     public bool GuideCompleted;
     public bool PrologueCompleted;     // 序章是否已完成
     public bool TutorialShown;         // 教学册子是否已弹出过
+    public int WeeklyLuck;            // 0 表示未记录运势的旧存档，1~3 对应吉、平、晦
     public bool HasPrayedThisWeek;     // 本周是否已祈祷
     public List<string> DemoProgressKeys = new List<string>(); // DemoProgressTracker 已完成的剧情 key
     public List<JobSaveData> NormalJobsData = new List<JobSaveData>();    // 普通打工数据
@@ -995,6 +996,7 @@ public class SaveSystem : SingleCase<SaveSystem>
         if (jobManager != null)
         {
             currentSaveData.PlayerData.currentWeek = jobManager.currentWeek;
+            currentSaveData.WeeklyLuck = (int)jobManager.currentLuck + 1;
             currentSaveData.PlayerData.totalDays = jobManager.totalDays;
         }
     }
@@ -1108,6 +1110,8 @@ public class SaveSystem : SingleCase<SaveSystem>
         if (JobManager.Instance != null)
         {
             JobManager.Instance.currentWeek = currentSaveData.PlayerData.currentWeek;
+            JobManager.Instance.currentLuck = currentSaveData.WeeklyLuck == 0
+                ? JobManager.LuckType.平 : (JobManager.LuckType)(currentSaveData.WeeklyLuck - 1);
             JobManager.Instance.totalDays = currentSaveData.PlayerData.totalDays;
         }
 
@@ -1187,7 +1191,10 @@ public class SaveSystem : SingleCase<SaveSystem>
 
     private void ApplyReturnHomeStoryData()
     {
-        ReturnHomeStoryService.LoadTriggeredRuleIds(currentSaveData.TriggeredReturnHomeStoryIds);
+        int restoredStoryIndex = currentSaveData.PlayerData.isInDialog
+            && currentSaveData.ActiveDialogTrigger.dialogIndex < 0
+            ? currentSaveData.PlayerData.dialogIndex : -1;
+        ReturnHomeStoryService.LoadTriggeredRuleIds(currentSaveData.TriggeredReturnHomeStoryIds, restoredStoryIndex);
         Debug.Log($"[SaveSystem] 应用了 {ReturnHomeStoryService.GetTriggeredRuleIds().Count} 个回家自动剧情触发记录");
     }
 
@@ -1448,6 +1455,21 @@ public class SaveSystem : SingleCase<SaveSystem>
     {
         if (JobManager.Instance == null) return;
 
+        // 旧存档可能已完成拜访，却没有触发原来的台词关键词。
+        if (currentSaveData.CompletedStoryIds != null)
+        {
+            foreach (string storyId in currentSaveData.CompletedStoryIds)
+            {
+                int separator = storyId.LastIndexOf('_');
+                if (separator > 0 && int.TryParse(storyId.Substring(separator + 1), out int index) && index >= 0)
+                    JobManager.UnlockCharacterJobsForVisit(storyId.Substring(0, separator));
+            }
+        }
+
+        var visit = currentSaveData.ActiveDialogTrigger;
+        if (currentSaveData.PlayerData.isInDialog && visit.dialogIndex >= 0 && !string.IsNullOrEmpty(visit.characterName))
+            JobManager.UnlockCharacterJobsForVisit(visit.characterName);
+
         // 先预填充解锁状态缓存，避免后续检查时误判为"刚解锁"而重置 hasClickedCue
         // 这必须在恢复 hasClickedCue 之前调用，因为 JobManager.Start() 中可能已经调用了 UpdateSwitchButCueState()
         if (JobListManager.Instance != null)
@@ -1458,10 +1480,17 @@ public class SaveSystem : SingleCase<SaveSystem>
         // 应用普通打工数据
         foreach (var jobData in currentSaveData.NormalJobsData)
         {
-            if (JobManager.Instance._allJobs.TryGetValue(jobData.jobId, out JobData job))
+            if (JobManager.Instance._allJobs.TryGetValue(jobData.jobId == "酒保" ? "音乐吧" : jobData.jobId, out JobData job))
             {
                 job.currentLevel = RestoreJobLevel(job, jobData.currentLevel);
+                // 旧版每档固定 6 次。按已完成的总次数换算到新版门槛。
                 job.exp = jobData.exp;
+                if (currentSaveData.WeeklyLuck == 0)
+                {
+                    int completed = job.currentLevel * 6 + job.exp;
+                    job.currentLevel = Mathf.Min(completed / job.upgradeThreshold, job.rewards.Length - 1);
+                    job.exp = completed % job.upgradeThreshold;
+                }
                 job.curcd = jobData.curcd;
                 job.hasClickedCue = jobData.hasClickedCue;
             }
@@ -1513,6 +1542,7 @@ public class SaveSystem : SingleCase<SaveSystem>
                         Backbone = original.Backbone,
                         workEventIds = original.workEventIds,
                         imageName = original.imageName,
+                        favorIncrement = original.favorIncrement,
                         head = original.head,
                         BG = original.BG,
                         npcName = original.npcName,
@@ -1523,7 +1553,7 @@ public class SaveSystem : SingleCase<SaveSystem>
             }
             else
             {
-                if (JobManager.Instance._allJobs.TryGetValue(slotData.jobName, out JobData original))
+                if (JobManager.Instance._allJobs.TryGetValue(slotData.jobName == "酒保" ? "音乐吧" : slotData.jobName, out JobData original))
                 {
                     jobTemplate = new JobData
                     {
@@ -1549,18 +1579,12 @@ public class SaveSystem : SingleCase<SaveSystem>
             }
         }
 
-        // 应用时间相关数据
-        JobManager.Instance.totalApUsed = currentSaveData.TotalApUsed;
+        // 旧档可能包含关闭计划表前的工时，已恢复的格子才是实际占用。
         JobManager.Instance.SetUsedDaysInWeek(currentSaveData.UsedDaysInWeek);
-        JobManager.Instance.RefreshTimeFromAp();
-
-        Debug.Log($"[SaveSystem] 应用时间数据: UsedDaysInWeek={currentSaveData.UsedDaysInWeek}, TotalApUsed={currentSaveData.TotalApUsed}");
-
-        // 重新计算 totalChar（因为 SetActJob 不会更新 totalChar）
+        JobManager.Instance.RefreshTimeFromSchedule();
         JobManager.Instance.RecalculateTotalChar();
-
-        // 同步更新保存的状态变量（防止关闭面板时恢复错误状态）
-        JobManager.Instance.SyncSavedState();
+        if (currentSaveData.TotalApUsed != JobManager.Instance.totalApUsed)
+            Debug.Log($"[SaveSystem] 依据日程修正已用工时：{currentSaveData.TotalApUsed} -> {JobManager.Instance.totalApUsed}");
 
         // 预填充解锁状态缓存，避免读档后第一次刷新列表时误判为"刚解锁"而重置 hasClickedCue
         if (JobListManager.Instance != null)

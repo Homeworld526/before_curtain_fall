@@ -94,37 +94,53 @@ public class StoryDotManager : MonoBehaviour
         return _completedStories.Contains(characterName + "_" + dialogIndex);
     }
 
-    public bool IsStoryAvailable(StoryDotConfig config)
+    public const string XialunVisitReminder = "现在不是干这个的时候……赶紧去小夏那吧。";
+
+    // 四章可能在第 13 周之后才完成。读档和取消拜访时也直接用当前进度判断。
+    public static bool IsXialunFinalVisitRequired()
     {
-        if (config == null || config.stories == null) return false;
-        config.ValidateStoryEntries();
-        int currentWeek = JobManager.Instance != null ? JobManager.Instance.currentWeek : 1;
-        foreach (var entry in config.stories)
+        if (JobManager.Instance == null || JobManager.Instance.currentWeek < 13)
+            return false;
+
+        var list = DialogList.Instance;
+        if (list == null)
+            list = DialogLocator.Instance.Dialog.GetComponentInChildren<DialogList>(true);
+        int fourth = list.FindDialogIndexByName("夏伦四章UTF");
+        int fifth = list.FindDialogIndexByName("夏伦五章UTF");
+        if (fourth < 0 || fifth < 0)
         {
-            if (IsStoryEntryAvailable(config, entry, currentWeek))
-                return true;
+            Debug.LogError("[StoryDotManager] 对话列表缺少夏伦四章或五章，无法判断强制拜访。");
+            return false;
         }
 
-        return false;
+        return IsStoryCompleted("夏伦", fourth) && !IsStoryCompleted("夏伦", fifth);
+    }
+
+    public bool IsStoryAvailable(StoryDotConfig config)
+    {
+        return GetFirstAvailableDialogIndex(config) >= 0;
     }
 
     public int GetFirstAvailableDialogIndex(StoryDotConfig config)
     {
         if (config == null || config.stories == null) return -1;
+        if (config.characterName != "夏伦" && IsXialunFinalVisitRequired()) return -1;
         config.ValidateStoryEntries();
         int currentWeek = JobManager.Instance != null ? JobManager.Instance.currentWeek : 1;
         foreach (var entry in config.stories)
         {
-            if (IsStoryEntryAvailable(config, entry, currentWeek))
-                return entry.dialogIndex;
+            if (IsStoryCompleted(config.characterName, entry.dialogIndex))
+                continue;
+
+            // 只判断首个未完成章节，未达门槛时不能跳到后面的间章。
+            return IsStoryEntryAvailable(config, entry, currentWeek) ? entry.dialogIndex : -1;
         }
         return -1;
     }
 
     private static bool IsStoryEntryAvailable(StoryDotConfig config, StoryDotConfig.StoryEntry entry, int currentWeek)
     {
-        if (IsStoryCompleted(config.characterName, entry.dialogIndex) ||
-            currentWeek < entry.requiredWeek ||
+        if (currentWeek < entry.requiredWeek ||
             !CheckAffection(config.characterName, entry.requiredAffection))
             return false;
 
@@ -147,7 +163,11 @@ public class StoryDotManager : MonoBehaviour
     private static bool CheckAffection(string characterName, int required)
     {
         if (required <= 0) return true;
-        if (AffectionManager.Instance == null) return true;
+        if (AffectionManager.Instance == null)
+        {
+            Debug.LogError($"[StoryDotManager] 无法检查{characterName}的好感度门槛 {required}，AffectionManager 未初始化。");
+            return false;
+        }
         return AffectionManager.Instance.GetAffection(characterName) >= required;
     }
 

@@ -43,6 +43,10 @@ public class DateManager : MonoBehaviour
     }
     void UpdateUI()
     {
+        // 主场景两个脚本引用同一周次栏，统一由打工时间系统刷新该栏。
+        if (JobManager.Instance != null && JobManager.Instance.OwnsWeekLabel(DayText))
+            return;
+
         System.DateTime currentDate = StartDate.AddDays(Day);
         DayText.text = $"{currentDate.Month}/{currentDate.Day}";
     }

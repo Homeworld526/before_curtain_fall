@@ -4052,7 +4052,7 @@ MonoBehaviour:
   confirmTitleText: {fileID: 0}
   confirmTitle: "\u786E\u5B9A\u8981\u62DC\u8BBF\u5F20\u6D77\u5FC3\u5417\uFF1F"
   confirmDescText: {fileID: 0}
-  confirmContent: "\u5F20\u6D77\u5FC3\u597D\u611F+10\n\u8017\u65F6\uFF1A\u4E00\u5929"
+  confirmContent: "\u5F20\u6D77\u5FC3\u597D\u611F+{visitAffection}\n\u8017\u65F6\uFF1A\u4E00\u5929"
   uiToHide:
   - {fileID: 0}
   - {fileID: 0}

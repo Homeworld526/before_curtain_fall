@@ -120,6 +120,15 @@ public class DialogTrigger : MonoBehaviour
 
         // 没有配置或没有可用剧情时，点击无反应
         if (storyDotConfig == null || StoryDotManager.Instance == null) return;
+        if (storyDotConfig.characterName != "夏伦" && StoryDotManager.IsXialunFinalVisitRequired())
+        {
+            if (showMapButton.isShow) showMapButton.ShowMap();
+            simpleDialog.Show(new[] { StoryDotManager.XialunVisitReminder }, () =>
+            {
+                if (!showMapButton.isShow) showMapButton.ShowMap();
+            });
+            return;
+        }
         if (!StoryDotManager.Instance.IsStoryAvailable(storyDotConfig)) return;
 
         _currentStoryDialogIndex = StoryDotManager.Instance.GetFirstAvailableDialogIndex(storyDotConfig);
@@ -183,6 +192,13 @@ public class DialogTrigger : MonoBehaviour
         }
     }
 
+    // 拜访弹窗和实际奖励共用剧情表名，避免依赖会变动的对话索引。
+    private int GetVisitAffectionReward()
+    {
+        string chapter = DialogList.Instance.dialogs[_currentStoryDialogIndex].name;
+        return chapter.Contains("2.5章") || chapter.Contains("3.5章") ? 3 : 6;
+    }
+
     private void OnPreDialogComplete()
     {
         if (confirmUI != null)
@@ -190,7 +206,7 @@ public class DialogTrigger : MonoBehaviour
             if (confirmTitleText != null)
                 confirmTitleText.text = confirmTitle;
             if (confirmDescText != null)
-                confirmDescText.text = confirmContent;
+                confirmDescText.text = confirmContent.Replace("{visitAffection}", GetVisitAffectionReward().ToString());
 
             confirmUI.SetActive(true);
         }
@@ -213,16 +229,16 @@ public class DialogTrigger : MonoBehaviour
         
         if (!string.IsNullOrEmpty(characterName) && AffectionManager.Instance != null)
         {
-            AffectionManager.Instance.AddAffection(characterName, 10);
-            Debug.Log($"[OnConfirm] 为 {characterName} 增加了10点好感度");
-            
-            if (JobListManager.Instance != null)
-            {
-                JobListManager.Instance.RefreshAll();
-                Debug.Log($"[OnConfirm] 刷新打工列表UI");
-            }
+            int reward = GetVisitAffectionReward();
+            AffectionManager.Instance.AddAffection(characterName, reward);
+            Debug.Log($"[OnConfirm] 为 {characterName} 增加了{reward}点好感度");
         }
-        
+
+        if (JobManager.UnlockCharacterJobsForVisit(characterName))
+            JobManager.Instance.RefreshCurrentJobList();
+        else if (JobListManager.Instance != null)
+            JobListManager.Instance.RefreshAll();
+
         PlayMainDialog();
     }
 
@@ -290,6 +306,7 @@ public class DialogTrigger : MonoBehaviour
         if (_currentStoryDialogIndex >= 0 && storyDotConfig != null && StoryDotManager.Instance != null)
         {
             StoryDotManager.Instance.MarkCompleted(storyDotConfig.characterName, _currentStoryDialogIndex);
+            JobManager.Instance.UpdateSwitchButCueState();
             _currentStoryDialogIndex = -1;
             if (storyDotIndicator != null)
                 storyDotIndicator.Refresh();

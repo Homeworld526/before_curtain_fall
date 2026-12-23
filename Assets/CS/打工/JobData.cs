@@ -31,7 +31,11 @@ namespace GameSystem
         SundayOnly,     // 仅周日全天
         CharOnly,       // 角色线特殊逻辑
         MorningOnly,    // (可选扩展) 仅上午
-        AfternoonOnly   // (可选扩展) 仅下午
+        AfternoonOnly,
+        SundayMorning,
+        OddWeekMorning,
+        EvenWeekMorning,
+        MusicBarNight
     }
 
     [Serializable]
@@ -70,7 +74,8 @@ namespace GameSystem
         public TimeType timeType;
         public int cdVal;
         public int curcd = 0;
-        public int[] rewards;         // 报酬数组 (长度应为3: Lv1, Lv2, Lv3)
+        public int[] rewards;         // 普通工作三档，角色工作四档
+        [NonSerialized] public int upgradeThreshold; // 普通工作每次升级所需的完成次数
         public string[] Refs;
         public int unlockWeek;
         public int lockChapter;
@@ -94,7 +99,7 @@ namespace GameSystem
         [NonSerialized] public int instanceId;
         [NonSerialized] public int currentCd;
 
-        // 当前等级 (0=初级, 1=中级, 2=高级)
+        // 普通打工熟练度 0~2，角色打工结算时记录进展 0~3。
         [NonSerialized] public int currentLevel = 0;
 
         [NonSerialized] public int exp = 0;
@@ -107,17 +112,24 @@ namespace GameSystem
 
         [NonSerialized] public int plannedAffection = -1;
 
-        public bool CanPerformAt(DayOfWeek day, TimeSlot slot)
+        public bool CanPerformAt(DayOfWeek day, TimeSlot slot, int week)
         {
-            switch (timeType)
+            if (ischar) return slot == TimeSlot.Morning;
+            return timeType switch
             {
-                case TimeType.AllDay: return true;
-                case TimeType.DayOnly: return slot != TimeSlot.Night;
-                case TimeType.NightOnly: return slot == TimeSlot.Night;
-                case TimeType.SundayOnly: return day == DayOfWeek.Sun;
-                case TimeType.CharOnly: return true;
-                default: return true;
-            }
+                TimeType.AllDay => true,
+                TimeType.DayOnly => slot == TimeSlot.Morning || slot == TimeSlot.Afternoon,
+                TimeType.NightOnly => slot == TimeSlot.Night,
+                TimeType.SundayOnly => day == DayOfWeek.Sun,
+                TimeType.CharOnly => slot == TimeSlot.Morning,
+                TimeType.MorningOnly => slot == TimeSlot.Morning,
+                TimeType.AfternoonOnly => slot == TimeSlot.Afternoon,
+                TimeType.SundayMorning => day == DayOfWeek.Sun && slot == TimeSlot.Morning,
+                TimeType.OddWeekMorning => week % 2 == 1 && slot == TimeSlot.Morning,
+                TimeType.EvenWeekMorning => week % 2 == 0 && slot == TimeSlot.Morning,
+                TimeType.MusicBarNight => day >= DayOfWeek.Thu && slot == TimeSlot.Night,
+                _ => throw new InvalidOperationException($"工作“{name}”时间限制无效：{timeType}")
+            };
         }
     }
 }
