@@ -1342,7 +1342,6 @@ private IEnumerator UpdateOpponentPicAsync(DialogNode tmp, bool instant = false)
         _autoTransitionProcessedIndex = -1;
         ClearSpriteCache();
         _lastShownDialogIndex = -1;
-        startLine = startIndex;
         for (int i = 0; i < choiceList.Count; i++)
         {
             if (choiceList[i] != null)
@@ -1358,6 +1357,8 @@ private IEnumerator UpdateOpponentPicAsync(DialogNode tmp, bool instant = false)
         }
         if (index_debug) tree.StartTree(debugstart);
         else tree.StartTree(startIndex);
+        // startLine 与 DialogNode.index 一样使用 CSV 的 1 基节点 ID，供 PicProcess 判断首行。
+        startLine = tree.ShowDialog().index;
         // GM 跳转或读档可能直接落在选项提示行，此时不会经过 Proceed()。
         currentType = GetType();
         if (currentType == DialogType.Choice)
