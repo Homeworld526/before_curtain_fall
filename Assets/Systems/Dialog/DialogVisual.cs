@@ -1490,9 +1490,34 @@ private IEnumerator UpdateOpponentPicAsync(DialogNode tmp, bool instant = false)
     {
         if (_autoPlayRoutine != null)
             StopCoroutine(_autoPlayRoutine);
+        if (_autoAdvanceWaitRoutine != null)
+            StopCoroutine(_autoAdvanceWaitRoutine);
 
         _autoPlayRoutine = null;
+        _autoAdvanceWaitRoutine = null;
         _autoPlayBlocksInput = false;
+    }
+
+    private Coroutine _autoAdvanceWaitRoutine;
+
+    private bool IsAutoAdvanceBlocked()
+    {
+        if (IsPause || IsHistory || IsUIHidden) return true;
+        return !previewOnly && SaveSystem.Instance != null && SaveSystem.Instance.saveRoutine != null;
+    }
+
+    private IEnumerator WaitForAutoAdvanceUnblocked(DialogNode waitingNode)
+    {
+        while (IsAutoAdvanceBlocked())
+            yield return null;
+        while (_picProcessCor != null)
+            yield return null;
+
+        _autoAdvanceWaitRoutine = null;
+        if (!monitoringMouse || _endingDialog || tree.ShowDialog() != waitingNode)
+            yield break;
+
+        AutoProcceed();
     }
     
     /// <summary>
@@ -1544,6 +1569,12 @@ private IEnumerator UpdateOpponentPicAsync(DialogNode tmp, bool instant = false)
     public void AutoProcceed()
     {
         if (previewOnly && !IsPreviewMode) return;
+        if (IsAutoAdvanceBlocked())
+        {
+            if (_autoAdvanceWaitRoutine == null)
+                _autoAdvanceWaitRoutine = StartCoroutine(WaitForAutoAdvanceUnblocked(tree.ShowDialog()));
+            return;
+        }
         if (_picProcessCor != null) return;
         if (ForceNoClickSkip)
         {
