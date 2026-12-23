@@ -6,6 +6,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using TMPro;
 using System.Linq;
+using System.IO;
 using UnityEngine.SceneManagement;
 using System.Security.Cryptography;
 
@@ -48,10 +49,14 @@ public class DialogTree
 
     public void BuildTree(TextAsset Sheet)
     {
+        if (Sheet == null)
+            throw new InvalidDataException("无法构建剧情树：TextAsset 为空。");
+
         tree.Clear();
         lastDia = null;
         currentIndex = -1;
-        ReadText(DecodeTextAsset(Sheet));
+        ReadText(DecodeTextAsset(Sheet), Sheet.name);
+        ValidateTree(Sheet.name);
     }
 
     private static string DecodeTextAsset(TextAsset sheet)
@@ -65,7 +70,8 @@ public class DialogTree
         tree.Clear();
         lastDia = null;
         currentIndex = -1;
-        ReadText(text);
+        ReadText(text, "<文本>");
+        ValidateTree("<文本>");
     }
 
     public DialogNode ShowDialog()
@@ -307,11 +313,14 @@ public class DialogTree
     }
 
 
-    private void ReadText(string txt)
+    private void ReadText(string txt, string sheetName)
     {
         int firstchoice = -1;
         List<int> fathercache = new List<int>();
         dialogRows = txt.Split(new[] { "\r\n", "\n" }, System.StringSplitOptions.None);
+        if (dialogRows.Length < 2)
+            throw new InvalidDataException($"剧情表“{sheetName}”缺少表头或数据行。");
+
         string[] cell = NormalizeCells(dialogRows[1].Split(','));
         for (int i = 1; i < dialogRows.Length; i++)
         {
@@ -448,6 +457,81 @@ public class DialogTree
             }
         }
         Debug.Log("readFinish");
+    }
+
+    private void ValidateTree(string sheetName)
+    {
+        if (tree.Count == 0)
+            throw new InvalidDataException($"剧情表“{sheetName}”没有任何有效剧情节点。");
+
+        for (int i = 0; i < tree.Count; i++)
+        {
+            DialogNode node = tree[i];
+            if (node.index != i + 1)
+            {
+                throw new InvalidDataException(
+                    $"剧情表“{sheetName}”的第 {i + 1} 个节点 ID 为 {node.index}；节点 ID 必须从 1 开始按顺序连续递增。");
+            }
+
+            for (int linkIndex = 0; linkIndex < node.links.Count; linkIndex++)
+            {
+                int targetIndex = node.links[linkIndex].targetIndex;
+                if (targetIndex < 0 || targetIndex >= tree.Count)
+                {
+                    throw new InvalidDataException(
+                        $"剧情表“{sheetName}”节点 {node.index} 的第 {linkIndex + 1} 条跳转指向不存在的节点下标 {targetIndex}（共 {tree.Count} 个节点）。");
+                }
+            }
+
+            if (node.lockedTargetIndex != -1
+                && (node.lockedTargetIndex < 0 || node.lockedTargetIndex >= tree.Count))
+            {
+                throw new InvalidDataException(
+                    $"剧情表“{sheetName}”节点 {node.index} 的锁定跳转指向不存在的节点下标 {node.lockedTargetIndex}（共 {tree.Count} 个节点）。");
+            }
+        }
+
+        // 从所有 END 节点反向查找，确保每个节点至少存在一条能到达结局的路径。
+        bool[] canReachEnd = new bool[tree.Count];
+        Queue<int> pending = new Queue<int>();
+        for (int i = 0; i < tree.Count; i++)
+        {
+            if (tree[i].type == DialogType.End)
+            {
+                canReachEnd[i] = true;
+                pending.Enqueue(i);
+            }
+        }
+
+        if (pending.Count == 0)
+            throw new InvalidDataException($"剧情表“{sheetName}”没有配置 END 结束节点。");
+
+        while (pending.Count > 0)
+        {
+            int targetIndex = pending.Dequeue();
+            for (int i = 0; i < tree.Count; i++)
+            {
+                if (canReachEnd[i]) continue;
+
+                for (int linkIndex = 0; linkIndex < tree[i].links.Count; linkIndex++)
+                {
+                    if (tree[i].links[linkIndex].targetIndex != targetIndex) continue;
+
+                    canReachEnd[i] = true;
+                    pending.Enqueue(i);
+                    break;
+                }
+            }
+        }
+
+        for (int i = 0; i < tree.Count; i++)
+        {
+            if (!canReachEnd[i])
+            {
+                throw new InvalidDataException(
+                    $"剧情表“{sheetName}”节点 {tree[i].index} 无法到达任何 END 节点，播放时可能卡死。");
+            }
+        }
     }
 
     private static string[] NormalizeCells(string[] source)
