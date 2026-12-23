@@ -6,6 +6,7 @@ using UnityEngine.UI;
 public class AutoButton : MonoBehaviour, IEffect
 {
     private float originalInterval;
+    private bool hasSavedInterval;
     public Sprite sprite;
     //private bool state = false;
     public bool skip = false;
@@ -48,7 +49,11 @@ public class AutoButton : MonoBehaviour, IEffect
                 }
 
                 DialogVisual.Instance.IsSkip = true;
-                originalInterval = DialogVisual.Instance.PicChangeInterval;
+                if (!hasSavedInterval)
+                {
+                    originalInterval = DialogVisual.Instance.PicChangeInterval;
+                    hasSavedInterval = true;
+                }
                 DialogVisual.Instance.PicChangeInterval = 0;
                 //state = true;
 
@@ -67,7 +72,11 @@ public class AutoButton : MonoBehaviour, IEffect
         else
         {
             DialogVisual.Instance.IsSkip = false;
-            DialogVisual.Instance.PicChangeInterval = originalInterval;
+            if (hasSavedInterval)
+            {
+                DialogVisual.Instance.PicChangeInterval = originalInterval;
+                hasSavedInterval = false;
+            }
         }
         DialogVisual.Instance.IsAuto = false;
         
