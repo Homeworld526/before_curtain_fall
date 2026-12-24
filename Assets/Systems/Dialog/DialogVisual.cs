@@ -1692,7 +1692,7 @@ private IEnumerator UpdateOpponentPicAsync(DialogNode tmp, bool instant = false)
         {
             yield return new WaitUntil(() => _picProcessCor == null);
 
-            if (!CanStartSkipAtCurrentLine())
+            if (!IsSkip || !CanStartSkipAtCurrentLine())
             {
                 IsSkip = false;
                 skipRoutine = null;

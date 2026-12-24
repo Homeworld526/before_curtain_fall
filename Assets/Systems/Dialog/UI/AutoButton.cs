@@ -16,7 +16,19 @@ public class AutoButton : MonoBehaviour, IEffect
     {
         GetComponent<Toggle>().isOn = !GetComponent<Toggle>().isOn;
     }
-    
+
+    private void DisableOtherMode()
+    {
+        foreach (AutoButton button in transform.root.GetComponentsInChildren<AutoButton>(true))
+        {
+            if (button == this || button.skip == skip) continue;
+
+            Toggle otherToggle = button.GetComponent<Toggle>();
+            if (otherToggle.isOn)
+                otherToggle.isOn = false;
+        }
+    }
+
     public void StartAuto()
     {
         bool state = GetComponent<Toggle>().isOn;
@@ -25,6 +37,7 @@ public class AutoButton : MonoBehaviour, IEffect
         {
             if (state)
             {
+                DisableOtherMode();
                 DialogVisual.Instance.IsAuto = true;
                 DialogVisual.Instance.OnTextDisplayDelay += DialogVisual.Instance.AutoProcceed;
                 DialogVisual.Instance.AutoProcceed();
@@ -48,6 +61,7 @@ public class AutoButton : MonoBehaviour, IEffect
                     return;
                 }
 
+                DisableOtherMode();
                 DialogVisual.Instance.IsSkip = true;
                 if (!hasSavedInterval)
                 {
@@ -68,7 +82,11 @@ public class AutoButton : MonoBehaviour, IEffect
     }
     public void EndAuto()
     {
-        if(!skip) DialogVisual.Instance.OnTextDisplayDelay -= DialogVisual.Instance.AutoProcceed;
+        if(!skip)
+        {
+            DialogVisual.Instance.OnTextDisplayDelay -= DialogVisual.Instance.AutoProcceed;
+            DialogVisual.Instance.IsAuto = false;
+        }
         else
         {
             DialogVisual.Instance.IsSkip = false;
@@ -78,8 +96,6 @@ public class AutoButton : MonoBehaviour, IEffect
                 hasSavedInterval = false;
             }
         }
-        DialogVisual.Instance.IsAuto = false;
-        
     }
 
     public bool IsRunning()
