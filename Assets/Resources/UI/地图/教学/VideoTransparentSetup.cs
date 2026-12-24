@@ -48,7 +48,9 @@ public class VideoTransparentSetup : MonoBehaviour
             Debug.LogError("找不到 Shader UI/VideoTransparent，请在 Inspector 中拖入 shader 或确认 VideoTransparent.shader 存在");
         }
 
-        videoPlayer = gameObject.AddComponent<VideoPlayer>();
+        videoPlayer = GetComponent<VideoPlayer>();
+        if (videoPlayer == null)
+            videoPlayer = gameObject.AddComponent<VideoPlayer>();
         videoPlayer.source = VideoSource.VideoClip;
         videoPlayer.clip = videoClip;
         videoPlayer.targetTexture = renderTexture;
