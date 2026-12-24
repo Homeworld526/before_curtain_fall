@@ -5,16 +5,11 @@ public class VideoLoopSwitcher : MonoBehaviour
 {
     public VideoPlayer playerA;
     public VideoPlayer playerB;
-    public VideoClip mainVideo;
-    public VideoClip loopVideo;
 
     void Awake()
     {
         if (playerA == null)
             playerA = GetComponent<VideoPlayer>();
-
-        mainVideo = playerA.clip;
-        loopVideo = playerB.clip;
 
         if (playerA.targetTexture != null)
             playerB.targetTexture = playerA.targetTexture;

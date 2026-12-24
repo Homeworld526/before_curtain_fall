@@ -2578,8 +2578,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   playerA: {fileID: 826816092}
   playerB: {fileID: 2081705334}
-  mainVideo: {fileID: 32900000, guid: f7e5e9ff4db39eb47b063e065e6d4ef4, type: 3}
-  loopVideo: {fileID: 32900000, guid: a603be3176620aa4291ffa791fa49a78, type: 3}
 --- !u!114 &850676932 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 879639192401957406, guid: d72f3ebedfc3b3b4daa73e31266406c7, type: 3}
