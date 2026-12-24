@@ -105,7 +105,8 @@ public class NormalEndEvent : DialogEventHost
 
     private IEnumerator PlayVideoThenNext(int index)
     {
-        var req = Resources.LoadAsync<VideoClip>(transitionVideoName);
+        string videoResourcePath = DialogCGResources.GetPath(transitionVideoName);
+        var req = Resources.LoadAsync<VideoClip>(videoResourcePath);
         yield return req;
 
         var clip = req.asset as VideoClip;
@@ -191,4 +192,3 @@ public class NormalEndEvent : DialogEventHost
         //ShowBigPic.Instance.Hide();
     }
 }
-
