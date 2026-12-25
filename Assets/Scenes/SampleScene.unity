@@ -26603,6 +26603,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1949963269}
   - component: {fileID: 1949963270}
+  - component: {fileID: 1874563201}
   m_Layer: 0
   m_Name: MapManager
   m_TagString: Untagged
@@ -30368,3 +30369,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     m_RemovedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 154cc9d7f227a3144a19c6202a794a1b, type: 3}
+--- !u!114 &1874563201
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1949963268}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bf3100bfb7bc429b95a8173da82f6336, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 

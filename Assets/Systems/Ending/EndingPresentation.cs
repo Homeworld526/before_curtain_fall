@@ -6,6 +6,7 @@ using UnityEngine.UI;
 public sealed class EndingPresentation : MonoBehaviour
 {
     public static EndingPresentation Instance { get; private set; }
+    public bool IsShowing => _showRoutine != null;
 
     [SerializeField] private Image backgroundImage;
     [SerializeField] private CanvasGroup canvasGroup;

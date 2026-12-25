@@ -270,6 +270,8 @@ public class JobManager : MonoBehaviour
 
     #region 内部状态
     public bool isShow = false;
+    /// <summary>周结算面板是否正在显示，房间快捷键在结算期间不生效。</summary>
+    public bool IsSettlementPanelOpen => SettlementPanel != null && SettlementPanel.activeInHierarchy;
     private bool isNormalHover = false;
     private bool isCharHover = false;
     private Coroutine smallImageAnimCoroutine;
@@ -2162,6 +2164,18 @@ public class JobManager : MonoBehaviour
         if (workCGUI != null)
             workCGUI.SetActive(false);
         StartCoroutine(ShowWorkUICoroutine());
+    }
+
+    /// <summary>房间快捷键 S：计划界面已打开时关闭，否则走与计划按钮一致的打开流程。</summary>
+    public void TogglePlanPanel()
+    {
+        if (isShow)
+        {
+            CloseWorkPanel();
+            return;
+        }
+
+        show();
     }
 
     private System.Collections.IEnumerator ShowWorkUICoroutine()
