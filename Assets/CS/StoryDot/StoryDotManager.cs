@@ -144,11 +144,14 @@ public class StoryDotManager : MonoBehaviour
             !CheckAffection(config.characterName, entry.requiredAffection))
             return false;
 
-        int backbone = BackboneSystem.CurrentValue;
-        if (entry.requireMinimumBackbone && backbone < entry.minimumBackbone)
-            return false;
-        if (entry.requireMaximumBackboneExclusive && backbone >= entry.maximumBackboneExclusive)
-            return false;
+        if (entry.requireMinimumBackbone || entry.requireMaximumBackboneExclusive)
+        {
+            int backbone = BackboneSystem.CurrentValue;
+            if (entry.requireMinimumBackbone && backbone < entry.minimumBackbone)
+                return false;
+            if (entry.requireMaximumBackboneExclusive && backbone >= entry.maximumBackboneExclusive)
+                return false;
+        }
 
         if (entry.requiredMonth == 0)
             return true;
@@ -215,8 +218,14 @@ public class StoryDotManager : MonoBehaviour
     {
         if (_notifying) return;
         _notifying = true;
-        OnStoryStateChanged?.Invoke();
-        _notifying = false;
+        try
+        {
+            OnStoryStateChanged?.Invoke();
+        }
+        finally
+        {
+            _notifying = false;
+        }
     }
 
     public bool HasAnyAvailable()
