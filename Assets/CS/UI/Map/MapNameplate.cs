@@ -27,14 +27,13 @@ public class MapNameplate : MonoBehaviour
     [Tooltip("无操作自动关闭时间（秒）")]
     public float autoHideDelay = 3f;
 
-    [Tooltip("地图缩放到此值以下时自动关闭详情（0=不生效）")]
-    public float hideBelowScale = 0.9f;
-
     [Header("详情面板偏移量")]
     public Vector2 offset = new Vector2(200, 100);
 
+    private const float VisibleAlphaThreshold = 0.05f;
     private GameObject currentDetail;
     private CanvasGroup detailCanvasGroup;
+    private CanvasGroup visibilityGroup;
     private bool isShowing = false;
     private bool isHovered = false;
     private Coroutine fadeCoroutine;
@@ -58,7 +57,23 @@ public class MapNameplate : MonoBehaviour
             transform.position = worldTarget.position;
         }
 
+        if (visibilityGroup == null)
+            visibilityGroup = GetComponent<CanvasGroup>();
+
+        if (visibilityGroup == null || visibilityGroup.alpha <= VisibleAlphaThreshold)
+        {
+            isHovered = false;
+            if (isShowing) HideDetail();
+            return;
+        }
+
         Vector2 mousePos = Input.mousePosition;
+        if (IsPointerOverOpenDetail(mousePos) && !isShowing)
+        {
+            isHovered = false;
+            return;
+        }
+
         bool insideNameplate = IsInsideNameplate(mousePos);
 
         // 悬停检测
@@ -82,17 +97,6 @@ public class MapNameplate : MonoBehaviour
                 HideDetail();
             }
         }
-
-        // 地图缩放太小时禁用点击（已打开的详情不受影响，仍可关闭）
-        bool scaleBelowThreshold = false;
-        if (hideBelowScale > 0f)
-        {
-            Transform mapTransform = transform.parent;
-            if (mapTransform != null && mapTransform.localScale.x < hideBelowScale)
-                scaleBelowThreshold = true;
-        }
-
-        if (scaleBelowThreshold) return;
 
         // 鼠标在头像上时，阻断名牌的点击
         if (Input.GetMouseButtonDown(0) && !HoverZoom.IsAnyAvatarHoveredAtAll())
@@ -135,6 +139,17 @@ public class MapNameplate : MonoBehaviour
         if (detailRect == null) return false;
 
         return RectTransformUtility.RectangleContainsScreenPoint(detailRect, screenPos, rootCanvas.worldCamera);
+    }
+
+    /// <summary>
+    /// 当前是否有已打开的地点详情覆盖在指定屏幕坐标上。
+    /// 地图头像、名牌使用手动屏幕矩形检测，绕过了 EventSystem，需要显式查询这个遮挡。
+    /// </summary>
+    public static bool IsPointerOverOpenDetail(Vector2 screenPos)
+    {
+        return currentShowing != null
+            && currentShowing.isShowing
+            && currentShowing.IsInsideDetail(screenPos);
     }
 
     public void ShowDetail()

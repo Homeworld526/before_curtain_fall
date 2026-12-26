@@ -49,6 +49,7 @@ public class HoverZoom : MonoBehaviour
     void Update()
     {
         if (myRect == null || rootCanvas == null) return;
+        if (MapNameplate.IsPointerOverOpenDetail(Input.mousePosition)) return;
 
         bool inside = RectTransformUtility.RectangleContainsScreenPoint(
             myRect, Input.mousePosition, rootCanvas.worldCamera);

@@ -93,6 +93,7 @@ public class DialogTrigger : MonoBehaviour
     private void Update()
     {
         if (!Input.GetMouseButtonDown(0)) return;
+        if (MapNameplate.IsPointerOverOpenDetail(Input.mousePosition)) return;
         if (myRect == null || rootCanvas == null) return;
         if (isPlaying) return;
 

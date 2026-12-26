@@ -2488,10 +2488,6 @@ PrefabInstance:
       propertyPath: detailPrefab
       value: 
       objectReference: {fileID: 8139733507588805490, guid: 0d735af4998b84d6eae7394351c424e0, type: 3}
-    - target: {fileID: 546608702497131984, guid: ffaa07b4a4b545e469510b49816fec33, type: 3}
-      propertyPath: hideBelowScale
-      value: 0.9
-      objectReference: {fileID: 0}
     - target: {fileID: 546608702633030516, guid: ffaa07b4a4b545e469510b49816fec33, type: 3}
       propertyPath: m_Name
       value: "\u5730\u56FE"
@@ -2588,10 +2584,6 @@ PrefabInstance:
       propertyPath: detailPrefab
       value: 
       objectReference: {fileID: 8139733507588805490, guid: 0d735af4998b84d6eae7394351c424e0, type: 3}
-    - target: {fileID: 546608702665633472, guid: ffaa07b4a4b545e469510b49816fec33, type: 3}
-      propertyPath: hideBelowScale
-      value: 0.9
-      objectReference: {fileID: 0}
     - target: {fileID: 546608702956173579, guid: ffaa07b4a4b545e469510b49816fec33, type: 3}
       propertyPath: title
       value: "\u5723\u6BCD\u6559\u5802"
@@ -2600,26 +2592,14 @@ PrefabInstance:
       propertyPath: detailPrefab
       value: 
       objectReference: {fileID: 8139733507588805490, guid: 0d735af4998b84d6eae7394351c424e0, type: 3}
-    - target: {fileID: 546608702956173579, guid: ffaa07b4a4b545e469510b49816fec33, type: 3}
-      propertyPath: hideBelowScale
-      value: 0.9
-      objectReference: {fileID: 0}
     - target: {fileID: 546608703015398338, guid: ffaa07b4a4b545e469510b49816fec33, type: 3}
       propertyPath: detailPrefab
       value: 
       objectReference: {fileID: 8139733507588805490, guid: 0d735af4998b84d6eae7394351c424e0, type: 3}
-    - target: {fileID: 546608703015398338, guid: ffaa07b4a4b545e469510b49816fec33, type: 3}
-      propertyPath: hideBelowScale
-      value: 0.9
-      objectReference: {fileID: 0}
     - target: {fileID: 546608703150470153, guid: ffaa07b4a4b545e469510b49816fec33, type: 3}
       propertyPath: detailPrefab
       value: 
       objectReference: {fileID: 8139733507588805490, guid: 0d735af4998b84d6eae7394351c424e0, type: 3}
-    - target: {fileID: 546608703150470153, guid: ffaa07b4a4b545e469510b49816fec33, type: 3}
-      propertyPath: hideBelowScale
-      value: 0.9
-      objectReference: {fileID: 0}
     - target: {fileID: 546608703163555766, guid: ffaa07b4a4b545e469510b49816fec33, type: 3}
       propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.size
       value: 0
@@ -2692,10 +2672,6 @@ PrefabInstance:
       propertyPath: detailPrefab
       value: 
       objectReference: {fileID: 8139733507588805490, guid: 0d735af4998b84d6eae7394351c424e0, type: 3}
-    - target: {fileID: 546608703460251900, guid: ffaa07b4a4b545e469510b49816fec33, type: 3}
-      propertyPath: hideBelowScale
-      value: 0.9
-      objectReference: {fileID: 0}
     - target: {fileID: 546608703461175880, guid: ffaa07b4a4b545e469510b49816fec33, type: 3}
       propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_Target
       value: 
@@ -2712,10 +2688,6 @@ PrefabInstance:
       propertyPath: detailPrefab
       value: 
       objectReference: {fileID: 8139733507588805490, guid: 0d735af4998b84d6eae7394351c424e0, type: 3}
-    - target: {fileID: 546608703703000477, guid: ffaa07b4a4b545e469510b49816fec33, type: 3}
-      propertyPath: hideBelowScale
-      value: 0.9
-      objectReference: {fileID: 0}
     - target: {fileID: 546608703782036315, guid: ffaa07b4a4b545e469510b49816fec33, type: 3}
       propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.size
       value: 1
@@ -2784,18 +2756,10 @@ PrefabInstance:
       propertyPath: detailPrefab
       value: 
       objectReference: {fileID: 8139733507588805490, guid: 0d735af4998b84d6eae7394351c424e0, type: 3}
-    - target: {fileID: 546608703797842214, guid: ffaa07b4a4b545e469510b49816fec33, type: 3}
-      propertyPath: hideBelowScale
-      value: 0.9
-      objectReference: {fileID: 0}
     - target: {fileID: 546608703888322527, guid: ffaa07b4a4b545e469510b49816fec33, type: 3}
       propertyPath: detailPrefab
       value: 
       objectReference: {fileID: 8139733507588805490, guid: 0d735af4998b84d6eae7394351c424e0, type: 3}
-    - target: {fileID: 546608703888322527, guid: ffaa07b4a4b545e469510b49816fec33, type: 3}
-      propertyPath: hideBelowScale
-      value: 0.9
-      objectReference: {fileID: 0}
     - target: {fileID: 546608703987471281, guid: ffaa07b4a4b545e469510b49816fec33, type: 3}
       propertyPath: onClick.m_PersistentCalls.m_Calls.Array.size
       value: 0
@@ -2988,10 +2952,6 @@ PrefabInstance:
       propertyPath: detailPrefab
       value: 
       objectReference: {fileID: 8139733507588805490, guid: 0d735af4998b84d6eae7394351c424e0, type: 3}
-    - target: {fileID: 546608704201953469, guid: ffaa07b4a4b545e469510b49816fec33, type: 3}
-      propertyPath: hideBelowScale
-      value: 0.9
-      objectReference: {fileID: 0}
     - target: {fileID: 546608704274238362, guid: ffaa07b4a4b545e469510b49816fec33, type: 3}
       propertyPath: m_fontSize
       value: 12.28
@@ -3024,18 +2984,10 @@ PrefabInstance:
       propertyPath: detailPrefab
       value: 
       objectReference: {fileID: 8139733507588805490, guid: 0d735af4998b84d6eae7394351c424e0, type: 3}
-    - target: {fileID: 546608704384610266, guid: ffaa07b4a4b545e469510b49816fec33, type: 3}
-      propertyPath: hideBelowScale
-      value: 0.9
-      objectReference: {fileID: 0}
     - target: {fileID: 546608704390758675, guid: ffaa07b4a4b545e469510b49816fec33, type: 3}
       propertyPath: detailPrefab
       value: 
       objectReference: {fileID: 8139733507588805490, guid: 0d735af4998b84d6eae7394351c424e0, type: 3}
-    - target: {fileID: 546608704390758675, guid: ffaa07b4a4b545e469510b49816fec33, type: 3}
-      propertyPath: hideBelowScale
-      value: 0.9
-      objectReference: {fileID: 0}
     m_RemovedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: ffaa07b4a4b545e469510b49816fec33, type: 3}
 --- !u!1 &164100212 stripped

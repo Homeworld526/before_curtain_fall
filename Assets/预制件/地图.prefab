@@ -335,7 +335,6 @@ MonoBehaviour:
   worldTarget: {fileID: 0}
   fadeDuration: 0.3
   autoHideDelay: 3
-  hideBelowScale: 0.9
   offset: {x: 80, y: 80}
 --- !u!114 &546608702497131985
 MonoBehaviour:
@@ -676,7 +675,6 @@ MonoBehaviour:
   worldTarget: {fileID: 0}
   fadeDuration: 0.3
   autoHideDelay: 3
-  hideBelowScale: 0.9
   offset: {x: 80, y: 80}
 --- !u!114 &546608702665633473
 MonoBehaviour:
@@ -889,7 +887,6 @@ MonoBehaviour:
   worldTarget: {fileID: 0}
   fadeDuration: 0.3
   autoHideDelay: 3
-  hideBelowScale: 0.9
   offset: {x: 80, y: 80}
 --- !u!1 &546608702992413817
 GameObject:
@@ -1064,7 +1061,6 @@ MonoBehaviour:
   worldTarget: {fileID: 0}
   fadeDuration: 0.3
   autoHideDelay: 3
-  hideBelowScale: 0.9
   offset: {x: 80, y: 80}
 --- !u!114 &546608703015398339
 MonoBehaviour:
@@ -1294,7 +1290,6 @@ MonoBehaviour:
   worldTarget: {fileID: 0}
   fadeDuration: 0.3
   autoHideDelay: 3
-  hideBelowScale: 0.9
   offset: {x: 80, y: 80}
 --- !u!114 &546608703150470150
 MonoBehaviour:
@@ -1933,7 +1928,6 @@ MonoBehaviour:
   worldTarget: {fileID: 0}
   fadeDuration: 0.3
   autoHideDelay: 3
-  hideBelowScale: 0.9
   offset: {x: 80, y: 80}
 --- !u!1 &546608703461175878
 GameObject:
@@ -2816,7 +2810,6 @@ MonoBehaviour:
   worldTarget: {fileID: 0}
   fadeDuration: 0.3
   autoHideDelay: 3
-  hideBelowScale: 0.9
   offset: {x: 80, y: 80}
 --- !u!1 &546608703763105016
 GameObject:
@@ -3167,7 +3160,6 @@ MonoBehaviour:
   worldTarget: {fileID: 0}
   fadeDuration: 0.3
   autoHideDelay: 3
-  hideBelowScale: 0.9
   offset: {x: 80, y: 80}
 --- !u!1 &546608703855798838
 GameObject:
@@ -3361,7 +3353,6 @@ MonoBehaviour:
   worldTarget: {fileID: 0}
   fadeDuration: 0.3
   autoHideDelay: 3
-  hideBelowScale: 0.9
   offset: {x: 210, y: -30}
 --- !u!1 &546608703962164620
 GameObject:
@@ -4359,7 +4350,6 @@ MonoBehaviour:
   worldTarget: {fileID: 0}
   fadeDuration: 0.3
   autoHideDelay: 3
-  hideBelowScale: 0.9
   offset: {x: 80, y: 80}
 --- !u!1 &546608704274238360
 GameObject:
@@ -4593,7 +4583,6 @@ MonoBehaviour:
   worldTarget: {fileID: 0}
   fadeDuration: 0.3
   autoHideDelay: 3
-  hideBelowScale: 0.9
   offset: {x: 80, y: 80}
 --- !u!114 &546608704384610267
 MonoBehaviour:
@@ -4730,7 +4719,6 @@ MonoBehaviour:
   worldTarget: {fileID: 0}
   fadeDuration: 0.3
   autoHideDelay: 3
-  hideBelowScale: 0.9
   offset: {x: 80, y: 80}
 --- !u!1 &546608704421053649
 GameObject:
