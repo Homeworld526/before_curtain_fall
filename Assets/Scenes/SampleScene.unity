@@ -12134,6 +12134,11 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 546608703247813411, guid: ffaa07b4a4b545e469510b49816fec33, type: 3}
   m_PrefabInstance: {fileID: 164100211}
   m_PrefabAsset: {fileID: 0}
+--- !u!224 &884777054 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 546608703580558075, guid: ffaa07b4a4b545e469510b49816fec33, type: 3}
+  m_PrefabInstance: {fileID: 164100211}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &919631353
 GameObject:
   m_ObjectHideFlags: 0
@@ -26647,8 +26652,8 @@ MonoBehaviour:
   minScale: 0.8
   maxScale: 1.6
   scaleSpeed: 4
-  mapParent: {fileID: 884777053}
-  viewport: {fileID: 884777053}
+  mapParent: {fileID: 884777054}
+  viewport: {fileID: 884777054}
   limitDrag: 1
   dragSpeed: 8
   nameTags:

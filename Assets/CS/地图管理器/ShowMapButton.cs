@@ -390,7 +390,7 @@ public class ShowMapButton : MonoBehaviour
     /// </summary>
     public void ZoomToMin()
     {
-        ZoomTo(0.9f);
+        ZoomTo(minScale);
     }
 
     /// <summary>
