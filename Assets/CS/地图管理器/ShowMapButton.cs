@@ -196,6 +196,7 @@ public class ShowMapButton : MonoBehaviour
         if (MapNameplateManager.Instance != null)
             MapNameplateManager.Instance.HideAllImmediate();
 
+        isDragging = false;
         blurMask.SetActive(false);
         BianKuang.SetActive(false);
         map.SetActive(false);
