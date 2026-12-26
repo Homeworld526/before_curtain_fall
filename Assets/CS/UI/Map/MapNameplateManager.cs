@@ -98,4 +98,17 @@ public class MapNameplateManager : MonoBehaviour
         }
         currentShowing = null;
     }
+
+    /// <summary>
+    /// 立即隐藏并销毁所有详情，供关闭地图、停用地图对象前调用。
+    /// </summary>
+    public void HideAllImmediate()
+    {
+        foreach (var np in nameplates)
+        {
+            if (np != null)
+                np.HideDetailImmediate();
+        }
+        currentShowing = null;
+    }
 }

@@ -228,6 +228,30 @@ public class MapNameplate : MonoBehaviour
         });
     }
 
+    /// <summary>
+    /// 立即隐藏并销毁详情。关闭地图会立刻停用本物体，不能依赖会被中断的渐隐回调。
+    /// </summary>
+    public void HideDetailImmediate()
+    {
+        if (fadeCoroutine != null)
+        {
+            StopCoroutine(fadeCoroutine);
+            fadeCoroutine = null;
+        }
+
+        isShowing = false;
+        hideTimer = 0f;
+        if (currentShowing == this)
+            currentShowing = null;
+
+        if (currentDetail != null)
+        {
+            Destroy(currentDetail);
+            currentDetail = null;
+        }
+        detailCanvasGroup = null;
+    }
+
     private void StartFade(float from, float to, System.Action onComplete = null)
     {
         if (fadeCoroutine != null)

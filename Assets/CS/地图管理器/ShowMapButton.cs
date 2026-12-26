@@ -194,7 +194,7 @@ public class ShowMapButton : MonoBehaviour
     {
         // 关闭地图前清除所有名牌详情
         if (MapNameplateManager.Instance != null)
-            MapNameplateManager.Instance.HideAll();
+            MapNameplateManager.Instance.HideAllImmediate();
 
         blurMask.SetActive(false);
         BianKuang.SetActive(false);
