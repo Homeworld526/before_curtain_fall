@@ -10,7 +10,6 @@ public class ShowMapButton : MonoBehaviour
     public GameObject map;
     public GameObject blurMask;
     public GameObject BianKuang;
-    public float fadeTime = 0.2f;
     public static ShowMapButton instance;
 
     /// <summary>地图打开时触发</summary>
@@ -24,7 +23,6 @@ public class ShowMapButton : MonoBehaviour
     public float minScale = 0.5f;
     public float maxScale = 2.0f;
     public float scaleSpeed = 0.25f;
-    public Transform mapParent;
 
     [Header("拖拽设置")]
     public RectTransform viewport; // 蒙版/可视区域，拖拽只在此范围内生效
@@ -42,13 +40,13 @@ public class ShowMapButton : MonoBehaviour
     public bool isShow { get; private set; }
     // 地图正在占用输入时为true，让2D交互脚本跳过检测
     public static bool IsMapConsumingInput { get; private set; }
-    private Vector3 originalPos;
-    private Vector3 originalScale;
     private RectTransform mapRect;
     private RectTransform parentRect;
     private Vector3 targetScale;
     private bool isDragging;
     private Vector3[] avatarOriginalScales;
+    private HoverZoom[] avatarHoverZooms;
+    private CanvasGroup[] nameTagGroups;
 
     void Awake()
     {
@@ -107,34 +105,36 @@ public class ShowMapButton : MonoBehaviour
             mapCanvas.gameObject.AddComponent<GraphicRaycaster>();
         }
 
-        if (mapParent != null)
-            parentRect = mapParent.GetComponent<RectTransform>();
-        else
-            parentRect = map.transform.parent.GetComponent<RectTransform>();
+        parentRect = viewport != null ? viewport : map.transform.parent.GetComponent<RectTransform>();
 
-        originalPos = mapRect.anchoredPosition;
-        originalScale = mapRect.localScale;
         targetScale = mapRect.localScale;
 
         // 存储头像初始缩放
         if (avatars != null && avatars.Length > 0)
         {
             avatarOriginalScales = new Vector3[avatars.Length];
+            avatarHoverZooms = new HoverZoom[avatars.Length];
             for (int i = 0; i < avatars.Length; i++)
             {
                 if (avatars[i] != null)
+                {
                     avatarOriginalScales[i] = avatars[i].transform.localScale;
+                    avatarHoverZooms[i] = avatars[i].GetComponent<HoverZoom>();
+                }
             }
         }
 
         // 初始隐藏名牌(alpha=0)，用 CanvasGroup 控制整个物体及子物体
-        foreach (var tag in nameTags)
+        nameTagGroups = new CanvasGroup[nameTags.Length];
+        for (int i = 0; i < nameTags.Length; i++)
         {
+            GameObject tag = nameTags[i];
             if (tag != null)
             {
                 CanvasGroup cg = tag.GetComponent<CanvasGroup>();
                 if (cg == null) cg = tag.AddComponent<CanvasGroup>();
                 cg.alpha = 0f;
+                nameTagGroups[i] = cg;
             }
         }
 
@@ -261,26 +261,23 @@ public class ShowMapButton : MonoBehaviour
     // 根据缩放控制名牌渐入渐出（通过 CanvasGroup 影响所有子物体）
     void UpdateNameTags()
     {
-        if (!isShow) return;
+        if (!isShow || nameTagGroups == null) return;
 
         float scale = mapRect.localScale.x;
         float targetAlpha = scale >= showNameScale ? 1f : 0f;
 
-        foreach (var tag in nameTags)
+        for (int i = 0; i < nameTagGroups.Length; i++)
         {
-            if (tag != null)
-            {
-                CanvasGroup cg = tag.GetComponent<CanvasGroup>();
-                if (cg == null) cg = tag.AddComponent<CanvasGroup>();
+            CanvasGroup cg = nameTagGroups[i];
+            if (cg != null)
                 cg.alpha = Mathf.Lerp(cg.alpha, targetAlpha, Time.deltaTime * fadeSpeed);
-            }
         }
     }
 
     // 头像缩放补偿，保持大小不变
     void UpdateAvatars()
     {
-        if (avatars == null) return;
+        if (avatars == null || avatarOriginalScales == null || avatarHoverZooms == null) return;
 
         Vector3 mapScale = mapRect.localScale;
         for (int i = 0; i < avatars.Length; i++)
@@ -288,7 +285,7 @@ public class ShowMapButton : MonoBehaviour
             if (avatars[i] != null && avatarOriginalScales != null && i < avatarOriginalScales.Length)
             {
                 Vector3 baseScale = avatarOriginalScales[i];
-                HoverZoom hover = avatars[i].GetComponent<HoverZoom>();
+                HoverZoom hover = avatarHoverZooms[i];
                 if (hover != null && hover.IsHovered)
                     baseScale *= hover.HoverScaleValue;
 

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using DG.Tweening;
@@ -24,6 +25,7 @@ public class HoverZoom : MonoBehaviour
     /// 当前是否有头像被鼠标悬停（供 MapNameplate 阻断穿透用，只针对头像）
     /// </summary>
     public static bool IsAnyAvatarHovered { get; private set; }
+    private static readonly List<HoverZoom> ActiveHoverZooms = new List<HoverZoom>();
 
     private Vector3 originalScale;
     private Tweener currentTween;
@@ -34,6 +36,17 @@ public class HoverZoom : MonoBehaviour
     private bool isHovered;
 
     private bool isAvatar;
+
+    void OnEnable()
+    {
+        if (!ActiveHoverZooms.Contains(this))
+            ActiveHoverZooms.Add(this);
+    }
+
+    void OnDisable()
+    {
+        ActiveHoverZooms.Remove(this);
+    }
 
     void Start()
     {
@@ -93,10 +106,9 @@ public class HoverZoom : MonoBehaviour
 
     private static bool FindAnyAvatarHovered()
     {
-        HoverZoom[] all = FindObjectsOfType<HoverZoom>();
-        foreach (var hz in all)
+        foreach (var hz in ActiveHoverZooms)
         {
-            if (hz.isAvatar && hz.isHovered) return true;
+            if (hz != null && hz.isAvatar && hz.isHovered) return true;
         }
         return false;
     }
@@ -106,23 +118,9 @@ public class HoverZoom : MonoBehaviour
     /// </summary>
     public static bool IsAnyAvatarHoveredAtAll()
     {
-        HoverZoom[] all = FindObjectsOfType<HoverZoom>();
-        foreach (var hz in all)
+        foreach (var hz in ActiveHoverZooms)
         {
-            if (hz.isAvatar && hz.isHovered) return true;
-        }
-        return false;
-    }
-
-    /// <summary>
-    /// 是否有其他 HoverZoom 对象被鼠标悬停（排除 self）
-    /// </summary>
-    public static bool IsOtherHovered(GameObject self)
-    {
-        HoverZoom[] all = FindObjectsOfType<HoverZoom>();
-        foreach (var hz in all)
-        {
-            if (hz.isHovered && hz.gameObject != self) return true;
+            if (hz != null && hz.isAvatar && hz.isHovered) return true;
         }
         return false;
     }

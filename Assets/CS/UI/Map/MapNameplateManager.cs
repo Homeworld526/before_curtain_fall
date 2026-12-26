@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// 管理所有地图名牌，确保同一时间只有一个名牌详情显示
+/// 管理所有地图名牌，负责在地图关闭前立即清理详情
 /// </summary>
 public class MapNameplateManager : MonoBehaviour
 {
@@ -10,8 +10,6 @@ public class MapNameplateManager : MonoBehaviour
 
     [Header("所有名牌列表（自动收集或手动拖入）")]
     public List<MapNameplate> nameplates = new List<MapNameplate>();
-
-    private MapNameplate currentShowing;
 
     private void Awake()
     {
@@ -40,63 +38,8 @@ public class MapNameplateManager : MonoBehaviour
     /// </summary>
     private void CollectNameplates()
     {
-        if (nameplates.Count == 0)
-        {
-            MapNameplate[] found = GetComponentsInChildren<MapNameplate>(true);
-            nameplates.AddRange(found);
-        }
-    }
-
-    /// <summary>
-    /// 注册名牌（由名牌自己调用）
-    /// </summary>
-    public void Register(MapNameplate nameplate)
-    {
-        if (!nameplates.Contains(nameplate))
-        {
-            nameplates.Add(nameplate);
-        }
-    }
-
-    /// <summary>
-    /// 通知其他名牌关闭详情
-    /// </summary>
-    public void NotifyShowing(MapNameplate showing)
-    {
-        currentShowing = showing;
-
-        // 关闭其他名牌的详情
-        foreach (var np in nameplates)
-        {
-            if (np != showing)
-            {
-                np.HideDetail();
-            }
-        }
-    }
-
-    /// <summary>
-    /// 通知名牌详情已关闭
-    /// </summary>
-    public void NotifyHidden(MapNameplate hidden)
-    {
-        if (currentShowing == hidden)
-        {
-            currentShowing = null;
-        }
-    }
-
-    /// <summary>
-    /// 隐藏所有名牌详情
-    /// </summary>
-    public void HideAll()
-    {
-        foreach (var np in nameplates)
-        {
-            if (np != null)
-                np.HideDetail();
-        }
-        currentShowing = null;
+        nameplates.Clear();
+        nameplates.AddRange(GetComponentsInChildren<MapNameplate>(true));
     }
 
     /// <summary>
@@ -109,6 +52,5 @@ public class MapNameplateManager : MonoBehaviour
             if (np != null)
                 np.HideDetailImmediate();
         }
-        currentShowing = null;
     }
 }

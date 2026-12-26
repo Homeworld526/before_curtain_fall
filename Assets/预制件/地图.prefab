@@ -882,7 +882,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   detailPrefab: {fileID: 8139733507588805490, guid: 0d735af4998b84d6eae7394351c424e0, type: 3}
-  title: "\u5723\u6BCD\u6559\u5802\uFF08\u539F\u578B\u662F\u7EA2\u78E1\u5723\u6BCD\u5802\uFF09"
+  title: "\u5723\u6BCD\u6559\u5802"
   content: "60\u5E74\u4EE3\u542F\u7528\u7684\u6559\u5802\uFF0C\u4E0D\u8D77\u773C\u5730\u5939\u5728\u697C\u5B87\u4E4B\u95F4\uFF0C\u5374\u8BA9\u4EBA\u611F\u5230\u683C\u5916\u4EB2\u5207\u3002"
   worldTarget: {fileID: 0}
   fadeDuration: 0.3
@@ -3348,7 +3348,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   detailPrefab: {fileID: 8139733507588805490, guid: 0d735af4998b84d6eae7394351c424e0, type: 3}
-  title: "\u5C45\u6C11\u544A\u793A\u7248"
+  title: "\u5C45\u6C11\u544A\u793A\u677F"
   content: "\u4F60\u5BB6\u697C\u4E0B\u7684\u544A\u793A\u677F\uFF0C\u8D34\u7740\u4E9B\u5C45\u6C11\u987B\u77E5\u3001\u5BFB\u4EBA\u542F\u4E8B\u3001\u901A\u7F09\u4EE4\u4E4B\u7C7B\u7684\uFF0C\u5076\u5C14\u80FD\u5728\u4E0A\u9762\u627E\u5230\u4E9B\u4E0D\u9519\u7684\u517C\u804C\u3002"
   worldTarget: {fileID: 0}
   fadeDuration: 0.3
@@ -3505,31 +3505,8 @@ MonoBehaviour:
   hoverSprite: {fileID: 21300000, guid: 7db48f9f11fc94ce6b853235f2ed4a29, type: 3}
   onClick:
     m_PersistentCalls:
-      m_Calls:
-      - m_Target: {fileID: 546608703987471283}
-        m_TargetAssemblyTypeName: DialogTrigger, Assembly-CSharp
-        m_MethodName: PlayDialog
-        m_Mode: 1
-        m_Arguments:
-          m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-          m_IntArgument: 0
-          m_FloatArgument: 0
-          m_StringArgument: 
-          m_BoolArgument: 0
-        m_CallState: 2
-      - m_Target: {fileID: 0}
-        m_TargetAssemblyTypeName: ShowMapButton, Assembly-CSharp
-        m_MethodName: ShowMap
-        m_Mode: 1
-        m_Arguments:
-          m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-          m_IntArgument: 0
-          m_FloatArgument: 0
-          m_StringArgument: 
-          m_BoolArgument: 0
-        m_CallState: 2
+      m_Calls: []
+
 --- !u!114 &546608703987471276
 MonoBehaviour:
   m_ObjectHideFlags: 0
