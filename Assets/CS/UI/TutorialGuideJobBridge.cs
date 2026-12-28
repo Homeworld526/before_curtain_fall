@@ -3,7 +3,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 教学引导与打工系统的桥接。
-/// 挂载在计划表 UI 上，监听打工确认事件。
+/// 挂载在计划表 UI 上，由 JobManager 在玩家确认打工计划时通知。
 /// </summary>
 public class TutorialGuideJobBridge : MonoBehaviour
 {
@@ -13,9 +13,6 @@ public class TutorialGuideJobBridge : MonoBehaviour
     /// 玩家确认打工计划时触发
     /// </summary>
     public static event System.Action OnJobConfirmed;
-
-    [Tooltip("计划表的确认按钮")]
-    public Button confirmJobButton;
 
     [Tooltip("打开计划表的按钮")]
     public Button openJobPanelButton;
@@ -37,19 +34,11 @@ public class TutorialGuideJobBridge : MonoBehaviour
         }
     }
 
-    private void Start()
-    {
-        // 监听打工确认按钮
-        if (confirmJobButton != null)
-        {
-            confirmJobButton.onClick.AddListener(NotifyJobConfirmed);
-        }
-    }
-
     /// <summary>
-    /// 通知打工已确认
+    /// 通知打工计划已确认。只由 JobManager 在实际确认排班时调用，
+    /// 不能绑定到会被打工事件选项复用的确认按钮上。
     /// </summary>
-    private void NotifyJobConfirmed()
+    public void NotifyJobConfirmed()
     {
         Debug.Log("[教学引导桥接] 打工确认事件");
         OnJobConfirmed?.Invoke();

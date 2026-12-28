@@ -11152,10 +11152,6 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 516505903698786398, guid: 607f540b69dff584cbc4ebf249309476, type: 3}
-      propertyPath: confirmJobButton
-      value: 
-      objectReference: {fileID: 1273542131}
-    - target: {fileID: 516505903698786398, guid: 607f540b69dff584cbc4ebf249309476, type: 3}
       propertyPath: openJobPanelButton
       value: 
       objectReference: {fileID: 1892138652}

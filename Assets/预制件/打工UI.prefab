@@ -9858,7 +9858,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 22cab01e14cd92f45a38277ebaf5cd5d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  confirmJobButton: {fileID: 0}
   openJobPanelButton: {fileID: 0}
   jobPanel: {fileID: 7718654291281835531}
 --- !u!1 &7718654291301672608

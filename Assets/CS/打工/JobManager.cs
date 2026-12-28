@@ -1490,6 +1490,12 @@ public class JobManager : MonoBehaviour
             confirmDialogPanel.SetActive(false);
         }
 
+        // 打工事件选项和结果已在上方提前返回，只有实际确认排班才通知教学引导。
+        if (TutorialGuideJobBridge.Instance != null)
+        {
+            TutorialGuideJobBridge.Instance.NotifyJobConfirmed();
+        }
+
         // 引导期间不真正执行打工
         if (TutorialGuideManager.IsGuideActive)
         {
