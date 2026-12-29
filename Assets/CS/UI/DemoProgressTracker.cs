@@ -4,7 +4,7 @@ using UnityEngine;
 /// <summary>
 /// Demo 剧情完成进度追踪器
 /// 在 Inspector 中配置所有需要体验的剧情 key，
-/// 每段剧情结束后调用 MarkComplete 标记，全部完成时触发 Demo 结束流程。
+/// 每段剧情结束后调用 MarkComplete 记录进度，不自动触发 Demo 结束流程。
 /// </summary>
 public class DemoProgressTracker : MonoBehaviour
 {
@@ -33,7 +33,7 @@ public class DemoProgressTracker : MonoBehaviour
     }
 
     /// <summary>
-    /// 标记某段剧情已完成，然后检查是否全部完成
+    /// 标记某段剧情已完成
     /// </summary>
     public void MarkComplete(string storylineKey)
     {
@@ -46,17 +46,6 @@ public class DemoProgressTracker : MonoBehaviour
         {
             int done = GetCompletedCount();
             Debug.Log($"[DemoProgressTracker] 剧情 \"{storylineKey}\" 已完成 ({done}/{requiredStorylines.Count})");
-        }
-
-        // 检查是否全部完成
-        if (IsAllComplete())
-        {
-            Debug.Log("[DemoProgressTracker] 所有剧情已完成，触发 Demo 结束");
-            if (DemoCreditsOverlay.Instance == null && prefab != null && targetLayer != null)
-            {
-                Instantiate(prefab, targetLayer.transform);
-            }
-            DemoCreditsOverlay.Instance?.Play();
         }
     }
 
@@ -95,36 +84,6 @@ public class DemoProgressTracker : MonoBehaviour
                 count++;
         }
         return count;
-    }
-
-    /// <summary>
-    /// 触发 Demo 结束（第 8 周到期时调用，根据剧情完成情况选择版本）
-    /// </summary>
-    public void TriggerEnd()
-    {
-        bool allDone = IsAllComplete();
-        int creditsShown = PlayerPrefs.GetInt("DemoCreditsShown", 0);
-        Debug.Log($"[DemoProgressTracker] 触发 Demo 结束，剧情全部完成: {allDone}, DemoCreditsShown: {creditsShown}, 已完成: {GetCompletedCount()}/{requiredStorylines.Count}");
-
-        if (DemoCreditsOverlay.Instance == null && prefab != null && targetLayer != null)
-        {
-            Instantiate(prefab, targetLayer.transform);
-        }
-
-        if (DemoCreditsOverlay.Instance == null)
-        {
-            Debug.LogError("[DemoProgressTracker] DemoCreditsOverlay 实例化失败");
-            return;
-        }
-
-        if (allDone)
-        {
-            DemoCreditsOverlay.Instance.Play();
-        }
-        else
-        {
-            DemoCreditsOverlay.Instance.PlayIncomplete();
-        }
     }
 
     // --- 存档接口 ---
